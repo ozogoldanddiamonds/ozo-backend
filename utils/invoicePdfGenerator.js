@@ -549,7 +549,7 @@ const generateInvoicePdf = (order, user = {}, invoiceNumber) => {
 
         const variantRows = [
           ["Metal Type", toTitleCase(variant.metalType)],
-          ["Purity", toTitleCase(variant.purity)],
+          ["Purity", toTitleCase(variant.purity || variant.metalPurity)],
           ["Metal Color", toTitleCase(variant.metalColor)],
           ["Size", variant.size],
           ["Gender", variant.gender],
@@ -594,7 +594,17 @@ const generateInvoicePdf = (order, user = {}, invoiceNumber) => {
               ? `${numeric(variant.discountPercentage, 2)}%`
               : null,
           ],
-          ["Stone Type", toTitleCase(variant.stoneType)],
+          [
+            "Stone Type",
+            toTitleCase(
+              variant.stoneType ||
+                [
+                  ...new Set(
+                    stones.map((stone) => stone.stoneType).filter(Boolean),
+                  ),
+                ].join(", "),
+            ),
+          ],
         ];
 
         const availableVariantRows = variantRows.filter(
