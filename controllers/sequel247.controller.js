@@ -263,12 +263,14 @@ exports.bookSequelShipment = async (req, res) => {
     ).trim();
 
     const customerName = String(
-      order.customerDetails?.name || address.fullName || "",
+      address.fullName || order.customerDetails?.name || "",
     ).trim();
 
     const customerPhone = String(
-      order.customerDetails?.phone || address.phone || "",
-    ).trim();
+      address.phone || order.customerDetails?.phone || "",
+    )
+      .replace(/\D/g, "")
+      .slice(-10);
 
     const addressLine1 = cleanSequelAddress(address.addressLine1);
 
@@ -389,7 +391,7 @@ exports.bookSequelShipment = async (req, res) => {
 
       remark: "Handle with care",
     };
-
+    console.log("SEQUEL247 REQUEST PAYLOAD:", JSON.stringify(payload, null, 2));
     // 11. Atomically lock booking
     // Only one request can move the order into PENDING.
     // 11. Atomically lock booking
