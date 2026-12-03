@@ -243,7 +243,17 @@ exports.sendUserOtp = async (req, res) => {
     previousExpiry = user.OTPExpires;
 
     // 8. Generate OTP
-    const otp = crypto.randomInt(100000, 1000000).toString();
+    // const otp = crypto.randomInt(100000, 1000000).toString();
+    // 8. Generate OTP
+    const isPlayReviewAccount = phone === process.env.PLAY_REVIEW_PHONE;
+
+    const otp = isPlayReviewAccount
+      ? process.env.PLAY_REVIEW_OTP
+      : crypto.randomInt(100000, 1000000).toString();
+
+    if (!/^\d{6}$/.test(otp || "")) {
+      throw new Error("Invalid OTP configuration");
+    }
 
     user.phone = phone;
     user.phoneCountryCode = countryCode;
@@ -254,7 +264,12 @@ exports.sendUserOtp = async (req, res) => {
 
     try {
       // 9. Send SMS
-      const smsResult = await sendOtpSms(phone, otp);
+      // const smsResult = await sendOtpSms(phone, otp);
+      let smsResult = null;
+
+      if (!isPlayReviewAccount) {
+        smsResult = await sendOtpSms(phone, otp);
+      }
 
       return res.status(200).json({
         success: true,
@@ -263,7 +278,8 @@ exports.sendUserOtp = async (req, res) => {
           phone,
           countryCode,
           expiresIn: OTP_EXPIRY_MINUTES * 60,
-          smsReferenceId: smsResult.referenceId,
+          // smsReferenceId: smsResult.referenceId,
+          smsReferenceId: smsResult?.referenceId || null,
           result: smsResult,
         },
       });
