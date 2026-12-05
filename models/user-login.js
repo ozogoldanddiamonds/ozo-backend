@@ -38,6 +38,27 @@ const UserSchema = new mongoose.Schema({
   OTP: { type: String },
   isVerified: { type: Boolean, default: false },
   OTPExpires: { type: Date },
+
+  // Account deletion fields
+  accountDeletionOtp: {
+    type: String,
+    default: undefined,
+  },
+
+  accountDeletionOtpExpires: {
+    type: Date,
+    default: undefined,
+  },
+
+  accountDeletionRequestedAt: {
+    type: Date,
+    default: undefined,
+  },
+
+  accountDeletedAt: {
+    type: Date,
+    default: undefined,
+  },
 });
 
 module.exports = mongoose.models.User || mongoose.model("User", UserSchema);

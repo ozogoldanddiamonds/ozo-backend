@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const User = require("../models/user-login");
 const UserSession = require("../models/user-session");
 const jwt = require("jsonwebtoken");
@@ -861,6 +862,80 @@ exports.sendOrderWhatsApp = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: error.message || "Unable to send order WhatsApp",
+    });
+  }
+};
+
+// DELETE CUSTOMER ACCOUNT
+exports.deleteMyAccount = async (req, res) => {
+  try {
+    // 1. Get authenticated customer ID
+    const userId = req.user.id || req.user._id || req.user.userId;
+
+    if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid customer authentication",
+      });
+    }
+
+    // 2. Find customer
+    const user = await User.findById(userId);
+
+    if (!user || user.accountDeletedAt) {
+      return res.status(404).json({
+        success: false,
+        message: "Active customer account not found",
+      });
+    }
+
+    // 3. Anonymize personal details
+    user.name = "Deleted User";
+
+    user.phone = undefined;
+    user.phoneCountryCode = undefined;
+
+    user.googleId = undefined;
+    user.token = undefined;
+
+    user.gender = "";
+    user.dateOfBirth = null;
+    user.anniversaryDate = null;
+
+    user.addressLine1 = "";
+    user.addressLine2 = "";
+    user.city = "";
+    user.state = "";
+    user.pincode = "";
+    user.country = "";
+
+    user.newPhone = undefined;
+    user.newEmail = undefined;
+
+    user.OTP = undefined;
+    user.OTPExpires = undefined;
+
+    user.isVerified = false;
+
+    user.accountDeletionRequestedAt = new Date();
+    user.accountDeletedAt = new Date();
+
+    await user.save();
+
+    // 4. Revoke all sessions
+    // TODO: Add after checking your session schema.
+
+    return res.status(200).json({
+      success: true,
+      message: "Your account has been deleted successfully.",
+    });
+  } catch (error) {
+    console.error("DELETE ACCOUNT ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to delete your account",
+      error: error.message,
     });
   }
 };

@@ -273,6 +273,26 @@ Content-Type: application/json
   "email": "maddisettivennela184@gmail.com"
 }
 
+
+###
+POST http://localhost:3001/api/send-account-deletion-otp
+Content-Type: application/json
+
+{
+  "phone": "+918978971154"
+}
+
+
+###
+POST http://localhost:3001/api/confirm-account-deletion
+Content-Type: application/json
+
+{
+  "phone": "+918978971154",
+    "otp": "712493"
+}
+
+
 ###
 POST http://localhost:3001/api/user-reset-password
 Content-Type: application/json

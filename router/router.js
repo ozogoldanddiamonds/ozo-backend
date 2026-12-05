@@ -66,6 +66,7 @@ const {
   refreshUserToken,
   logoutUser,
   sendOrderWhatsApp,
+  deleteMyAccount,
 } = require("../controllers/user-otp-controller");
 const {
   getAllUsers,
@@ -432,6 +433,7 @@ router.post("/resend-otp", resendUserOtp);
 router.post("/refresh-token", refreshUserToken);
 router.post("/logout", verifyToken, logoutUser);
 router.post("/send-order-whatsapp", sendOrderWhatsApp);
+router.delete("/delete-my-account", verifyToken, deleteMyAccount);
 
 router.post("/userregister", Userregister);
 router.post("/userlogin", userLogin);
