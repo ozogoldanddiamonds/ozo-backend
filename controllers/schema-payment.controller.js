@@ -5,9 +5,10 @@ const UserScheme = require("../models/user-schema");
 const SchemePaymentAttempt = require("../models/scheme-payment-attempt");
 const razorpay = require("../config/razorpay");
 const sendSchemeInstallmentWhatsApp = require("../utils/send-scheme-installment-whatsapp");
-
+const generateSchemePaymentReceipt = require("../utils/generate-scheme-payment-receipt");
 const User = require("../models/user");
 const sendSchemeInstallmentSms = require("../utils/send-scheme-installment-sms");
+const sendSchemeInstallmentInvoiceWhatsApp = require("../utils/send-scheme-installment-invoice-whatsapp");
 
 exports.createSchemeRazorpayOrder = async (req, res) => {
   try {
@@ -219,35 +220,26 @@ const completeSchemeInstallment = async ({
   razorpayPaymentId,
 }) => {
   const session = await mongoose.startSession();
-
   let result;
-
   try {
     await session.withTransaction(async () => {
-      // 1. Find payment attempt
       const attempt = await SchemePaymentAttempt.findOne({
         _id: attemptId,
         user: userId,
       }).session(session);
-
       if (!attempt) {
         throw new Error("Payment attempt not found");
       }
-
-      // 2. Idempotency check
       if (attempt.status === "INSTALLMENT_PAID") {
         const existingPayment = await Payment.findById(attempt.payment).session(
           session,
         );
-
         const existingSubscription = await UserScheme.findById(
           attempt.subscription,
         ).session(session);
-
         if (!existingPayment || !existingSubscription) {
           throw new Error("Previously completed payment record not found");
         }
-
         if (
           attempt.razorpayPaymentId &&
           attempt.razorpayPaymentId !== razorpayPaymentId
@@ -256,22 +248,16 @@ const completeSchemeInstallment = async ({
             "Payment attempt is already completed with another payment ID",
           );
         }
-
         result = {
           payment: existingPayment,
           subscription: existingSubscription,
           alreadyCompleted: true,
         };
-
         return;
       }
-
-      // 3. Validate attempt status
       if (!["CREATED", "PAID"].includes(attempt.status)) {
         throw new Error("Payment attempt cannot be processed");
       }
-
-      // 4. Prevent duplicate Razorpay payment ID
       const duplicateGatewayPayment = await Payment.findOne({
         gatewayPaymentId: razorpayPaymentId,
         status: "PAID",
@@ -566,8 +552,13 @@ const completeSchemeInstallment = async ({
   // 16. SEND SCHEME INSTALLMENT SUCCESS WHATSAPP
   // ==========================================
 
+  // ==========================================
+  // 16. SEND SCHEME INSTALLMENT RECEIPT WHATSAPP
+  // ==========================================
+
   if (!result.alreadyCompleted) {
     try {
+      // Fetch latest subscription and customer
       const subscriptionDetails = await UserScheme.findById(
         result.subscription._id,
       )
@@ -580,59 +571,57 @@ const completeSchemeInstallment = async ({
 
       const customer = subscriptionDetails.user;
 
-      const formatWhatsAppDate = (date) => {
-        if (!date) return "N/A";
+      // Payment is already available in result
+      const paidPayment = result.payment;
 
-        return new Intl.DateTimeFormat("en-GB", {
-          timeZone: "Asia/Kolkata",
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }).format(new Date(date));
-      };
+      if (!paidPayment) {
+        throw new Error("Paid payment record not found");
+      }
 
-      const whatsappResult = await sendSchemeInstallmentWhatsApp({
+      // Generate PDF receipt using OZO letterhead
+      const receiptBuffer = await generateSchemePaymentReceipt({
+        payment: paidPayment,
+        subscription: subscriptionDetails,
+        customer,
+      });
+
+      if (!receiptBuffer || !Buffer.isBuffer(receiptBuffer)) {
+        throw new Error("Scheme payment receipt PDF generation failed");
+      }
+
+      console.log("SCHEME RECEIPT PDF GENERATED SUCCESSFULLY");
+
+      // Send WhatsApp with PDF attachment
+      const whatsappResult = await sendSchemeInstallmentInvoiceWhatsApp({
         phone: customer.phone || customer.mobileNumber || customer.phoneNumber,
 
-        customerName: customer.name || customer.fullName || "Customer",
+        customerName:
+          customer.name ||
+          customer.fullName ||
+          customer.firstName ||
+          "Customer",
 
-        schemeName: result.subscription.schemeName,
+        payment: paidPayment,
 
-        installmentNo: result.payment.monthNo,
+        subscription: subscriptionDetails,
 
-        totalInstallments: result.subscription.totalInstallments,
-
-        amount: result.payment.amount,
-
-        paymentDate: formatWhatsAppDate(result.payment.paymentDate),
-
-        transactionId:
-          result.payment.gatewayPaymentId || result.payment.transactionId,
-
-        paymentStatus: "Paid",
-
-        totalPaidAmount: result.subscription.totalPaidAmount,
-
-        remainingInstallments: result.subscription.remainingInstallments,
-
-        nextDueDate:
-          result.subscription.remainingInstallments > 0
-            ? formatWhatsAppDate(result.subscription.nextDueDate)
-            : "N/A",
+        receiptBuffer,
       });
 
       console.log(
-        "SCHEME INSTALLMENT WHATSAPP SENT:",
+        "SCHEME INSTALLMENT WHATSAPP SENT SUCCESSFULLY:",
         whatsappResult.messageId,
       );
     } catch (whatsappError) {
-      // WhatsApp failure must not affect successful payment.
       console.error(
         "SCHEME INSTALLMENT WHATSAPP FAILED:",
         whatsappError.message,
       );
+
+      console.error("WHATSAPP ERROR DETAILS:", whatsappError.response?.data);
     }
   }
+
   return result;
 };
 
@@ -1411,6 +1400,88 @@ exports.getPaymentHistory = async (req, res) => {
       success: false,
 
       message: error.message,
+    });
+  }
+};
+
+exports.downloadSchemePaymentReceipt = async (req, res) => {
+  try {
+    const { paymentId } = req.params;
+
+    // 1. Validate payment ID
+    if (!paymentId || !mongoose.isValidObjectId(paymentId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid payment ID is required",
+      });
+    }
+
+    // 2. Admin authorization
+    const userRole = req.user?.role;
+
+    if (!["BRANCH", "SUB_BRANCH"].includes(userRole)) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to download this receipt",
+      });
+    }
+
+    // 3. Fetch paid installment with customer and subscription
+    const payment = await Payment.findOne({
+      _id: paymentId,
+      status: "PAID",
+    })
+      .populate("user")
+      .populate("subscription")
+      .lean();
+
+    if (!payment) {
+      return res.status(404).json({
+        success: false,
+        message: "Paid installment payment not found",
+      });
+    }
+
+    // 4. Validate populated data
+    if (!payment.user || !payment.subscription) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer or subscription details not found",
+      });
+    }
+
+    // 5. Generate PDF
+    const receiptBuffer = await generateSchemePaymentReceipt({
+      payment,
+      subscription: payment.subscription,
+      customer: payment.user,
+    });
+
+    if (!receiptBuffer || !Buffer.isBuffer(receiptBuffer)) {
+      throw new Error("Unable to generate payment receipt PDF");
+    }
+
+    // 6. Prepare filename
+    const receiptNo =
+      payment.receiptNo || `SCH-${String(payment._id).slice(-8).toUpperCase()}`;
+
+    const fileName = `${receiptNo.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
+
+    // 7. Download PDF
+    res.setHeader("Content-Type", "application/pdf");
+
+    res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+
+    res.setHeader("Content-Length", receiptBuffer.length);
+
+    return res.status(200).send(receiptBuffer);
+  } catch (error) {
+    console.error("DOWNLOAD SCHEME PAYMENT RECEIPT ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to download scheme payment receipt",
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 };

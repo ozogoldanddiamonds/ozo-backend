@@ -499,10 +499,6 @@ const orderSchema = new mongoose.Schema(
       default: false,
     },
 
-    // ==================================================
-    // OTHER
-    // ==================================================
-
     cancelReason: String,
 
     returnReason: String,

@@ -1000,3 +1000,12 @@ Content-Type: application/json
 {
   "phone": "+918978971154"
 }
+
+
+###
+GET http://localhost:3001/api/dashboard
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZiMDQ3ZTk1YTNiZWZkNmU4YmI1NTQyMyIsInVzZXJJZCI6IjZiMDQ3ZTk1YTNiZWZkNmU4YmI1NTQyMyIsInJvbGUiOiJCUkFOQ0giLCJicmFuY2hJZCI6bnVsbCwiaWF0IjoxNzk2NTM5NjkzLCJleHAiOjE3OTY2MjYwOTN9.6AAWGEtbiAWSH7iYbZRRj-v2LWFoU6pR0kfyOVp5xOY
+
+
+

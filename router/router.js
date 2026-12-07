@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-
+const { getAdminDashboard } = require("../controllers/admin.controller");
 // router.post("/upload", upload.single("image"), uploadImage);
 
 const {
@@ -223,6 +223,7 @@ const {
   deletePayment,
   getUserPayments,
   getPaymentHistory,
+  downloadSchemePaymentReceipt,
 } = require("../controllers/schema-payment.controller");
 const {
   createBrand,
@@ -654,7 +655,11 @@ router.put("/update-payment/:id", updatePayment);
 router.delete("/delete-payment/:id", deletePayment);
 router.get("/get-user-payments/:userId", getUserPayments);
 router.get("/get-payment-history/:subscriptionId", getPaymentHistory);
-
+router.get(
+  "/payments/:paymentId/receipt/download",
+  verifyToken,
+  downloadSchemePaymentReceipt,
+);
 // Supplier Purchase routes
 router.post("/create-supplier", createSupplier);
 router.get("/get-all-suppliers", getAllSuppliers);
@@ -825,5 +830,5 @@ router.get("/whatsapp/templates", verifyToken, fetchWhatsAppTemplates);
 router.post("/razorpay/webhook", razorpayWebhook);
 
 router.get("/download/:userId/:orderId", verifyToken, downloadOrderInvoice);
-
+router.get("/dashboard", verifyToken, getAdminDashboard);
 module.exports = router;
