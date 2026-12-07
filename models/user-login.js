@@ -40,6 +40,27 @@ const UserSchema = new mongoose.Schema({
   OTPExpires: { type: Date },
 
   // Account deletion fields
+  isDeleted: {
+    type: Boolean,
+    default: false,
+    index: true,
+  },
+
+  deletedAt: {
+    type: Date,
+    default: null,
+  },
+
+  accountDeletionRequestedAt: {
+    type: Date,
+    default: null,
+  },
+
+  accountDeletionReason: {
+    type: String,
+    default: "",
+  },
+  // Account deletion fields
   accountDeletionOtp: {
     type: String,
     default: undefined,

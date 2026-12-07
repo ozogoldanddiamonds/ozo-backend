@@ -8,618 +8,447 @@ const Order = require("../models/order");
 const { transporter } = require("../middleware/mail");
 const { OAuth2Client } = require("google-auth-library");
 
-const googleClient = new OAuth2Client(
-  process.env.GOOGLE_CLIENT_ID
-);
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 /*
 REGISTER
 */
-exports.Userregister =
-  async (req, res) => {
-    try {
-      const {
-        name,
-        phone,
-        email,
-        password
-      } = req.body || {};
+exports.Userregister = async (req, res) => {
+  try {
+    const { name, phone, email, password } = req.body || {};
 
-      if (!phone) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Phone is required"
-        });
-      }
-
-      if (!password) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Password is required"
-        });
-      }
-
-      const userExists =
-        await User.findOne({
-          phone
-        });
-
-      if (userExists) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "User already exists"
-        });
-      }
-
-      const hashedPassword =
-        await bcrypt.hash(
-          password,
-          10
-        );
-
-      const user =
-        await User.create({
-          name,
-          phone,
-          email,
-          password:
-            hashedPassword
-        });
-
-      res.status(201).json({
-        success: true,
-        message:
-          "Registration successful",
-        data: user
-      });
-
-    } catch (error) {
-      res.status(500).json({
+    if (!phone) {
+      return res.status(400).json({
         success: false,
-        message:
-          error.message
+        message: "Phone is required",
       });
     }
-  };
+
+    if (!password) {
+      return res.status(400).json({
+        success: false,
+        message: "Password is required",
+      });
+    }
+
+    const userExists = await User.findOne({
+      phone,
+    });
+
+    if (userExists) {
+      return res.status(400).json({
+        success: false,
+        message: "User already exists",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const user = await User.create({
+      name,
+      phone,
+      email,
+      password: hashedPassword,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Registration successful",
+      data: user,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
 
 exports.userLogin = async (req, res) => {
   try {
-    const {
-      phone,
-      password
-    } = req.body || {};
+    const { phone, password } = req.body || {};
 
     if (!phone || !password) {
       return res.status(400).json({
         success: false,
-        message:
-          "Phone and Password are required"
+        message: "Phone and Password are required",
       });
     }
 
-    const user =
-      await User.findOne({
-        phone
-      });
+    const user = await User.findOne({
+      phone,
+    });
 
     if (!user) {
       return res.status(404).json({
         success: false,
-        message:
-          "User not found"
+        message: "User not found",
       });
     }
 
-    const isMatch =
-      await bcrypt.compare(
-        password,
-        user.password
-      );
+    const isMatch = await bcrypt.compare(password, user.password);
 
     if (!isMatch) {
       return res.status(400).json({
         success: false,
-        message:
-          "Invalid password"
+        message: "Invalid password",
       });
     }
 
     const token = jwt.sign(
       {
-        userId: user._id
+        userId: user._id,
       },
       process.env.JWT_SECRET,
       {
-        expiresIn: "7d"
-      }
+        expiresIn: "7d",
+      },
     );
 
-    user.token =
-      token;
+    user.token = token;
 
     await user.save();
 
     res.status(200).json({
       success: true,
-      message:
-        "Login successful",
+      message: "Login successful",
       token,
-      user
+      user,
     });
-
   } catch (error) {
     res.status(500).json({
       success: false,
-      message:
-        error.message
+      message: error.message,
     });
   }
 };
 
-
 // forgot password
-exports.userforgotPassword =
-  async (req, res) => {
-    try {
-      const { email } =
-        req.body || {};
+exports.userforgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body || {};
 
-      if (!email) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Email is required"
-        });
-      }
-
-      const user =
-        await User.findOne({
-          email
-        });
-
-      if (!user) {
-        return res.status(404).json({
-          success: false,
-          message:
-            "User not found"
-        });
-      }
-
-      const otp =
-        Math.floor(
-          100000 +
-          Math.random() * 900000
-        ).toString();
-
-      user.OTP = otp;
-
-      user.OTPExpires =
-        new Date(
-          Date.now() +
-          5 * 60 * 1000
-        );
-
-      await user.save();
-
-      await transporter.sendMail({
-        from:
-          "yourgmail@gmail.com",
-        to: email,
-        subject:
-          "Password Reset OTP",
-        text:
-          `Your OTP is ${otp}`
-      });
-
-      res.status(200).json({
-        success: true,
-        message:
-          "OTP sent successfully"
-      });
-
-    } catch (error) {
-      res.status(500).json({
+    if (!email) {
+      return res.status(400).json({
         success: false,
-        message:
-          error.message
+        message: "Email is required",
       });
     }
-  };
 
+    const user = await User.findOne({
+      email,
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    user.OTP = otp;
+
+    user.OTPExpires = new Date(Date.now() + 5 * 60 * 1000);
+
+    await user.save();
+
+    await transporter.sendMail({
+      from: "yourgmail@gmail.com",
+      to: email,
+      subject: "Password Reset OTP",
+      text: `Your OTP is ${otp}`,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "OTP sent successfully",
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
 
 // verify password
 
-exports.verifyOTP =
-  async (req, res) => {
-    try {
-      const {
-        email,
-        otp
-      } = req.body || {};
+exports.verifyOTP = async (req, res) => {
+  try {
+    const { email, otp } = req.body || {};
 
-      const user =
-        await User.findOne({
-          email
-        });
+    const user = await User.findOne({
+      email,
+    });
 
-      if (!user) {
-        return res.status(404).json({
-          success: false,
-          message:
-            "User not found"
-        });
-      }
-
-      if (user.OTP !== otp) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Invalid OTP"
-        });
-      }
-
-      if (
-        new Date() >
-        user.OTPExpires
-      ) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "OTP expired"
-        });
-      }
-
-      res.status(200).json({
-        success: true,
-        message:
-          "OTP verified successfully"
-      });
-
-    } catch (error) {
-      res.status(500).json({
+    if (!user) {
+      return res.status(404).json({
         success: false,
-        message:
-          error.message
+        message: "User not found",
       });
     }
-  };
+
+    if (user.OTP !== otp) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid OTP",
+      });
+    }
+
+    if (new Date() > user.OTPExpires) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP expired",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "OTP verified successfully",
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
 
 // Resend OTP
-exports.resendOTP =
-  async (req, res) => {
-    try {
-      const { email } =
-        req.body || {};
+exports.resendOTP = async (req, res) => {
+  try {
+    const { email } = req.body || {};
 
-      const user =
-        await User.findOne({
-          email
-        });
+    const user = await User.findOne({
+      email,
+    });
 
-      if (!user) {
-        return res.status(404).json({
-          success: false,
-          message:
-            "User not found"
-        });
-      }
-
-      const otp =
-        Math.floor(
-          100000 +
-          Math.random() * 900000
-        ).toString();
-
-      user.OTP = otp;
-
-      user.OTPExpires =
-        new Date(
-          Date.now() +
-          5 * 60 * 1000
-        );
-
-      await user.save();
-
-      await transporter.sendMail({
-        from:
-          "yourgmail@gmail.com",
-        to: email,
-        subject:
-          "Resend OTP",
-        text:
-          `Your new OTP is ${otp}`
-      });
-
-      res.status(200).json({
-        success: true,
-        message:
-          "OTP resent successfully"
-      });
-
-    } catch (error) {
-      res.status(500).json({
+    if (!user) {
+      return res.status(404).json({
         success: false,
-        message:
-          error.message
+        message: "User not found",
       });
     }
-  };
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    user.OTP = otp;
+
+    user.OTPExpires = new Date(Date.now() + 5 * 60 * 1000);
+
+    await user.save();
+
+    await transporter.sendMail({
+      from: "yourgmail@gmail.com",
+      to: email,
+      subject: "Resend OTP",
+      text: `Your new OTP is ${otp}`,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "OTP resent successfully",
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
 // Reset Password
 
-exports.userresetPassword =
-  async (req, res) => {
-    try {
-      const {
-        email,
-        newPassword
-      } = req.body || {};
+exports.userresetPassword = async (req, res) => {
+  try {
+    const { email, newPassword } = req.body || {};
 
-      const user =
-        await User.findOne({
-          email
-        });
+    const user = await User.findOne({
+      email,
+    });
 
-      if (!user) {
-        return res.status(404).json({
-          success: false,
-          message:
-            "User not found"
-        });
-      }
-
-      const hashedPassword =
-        await bcrypt.hash(
-          newPassword,
-          10
-        );
-
-      user.password =
-        hashedPassword;
-
-      user.OTP = null;
-      user.OTPExpires = null;
-
-      await user.save();
-
-      res.status(200).json({
-        success: true,
-        message:
-          "Password reset successfully"
-      });
-
-    } catch (error) {
-      res.status(500).json({
+    if (!user) {
+      return res.status(404).json({
         success: false,
-        message:
-          error.message
+        message: "User not found",
       });
     }
-  };
 
-exports.getAllUsers =
-  async (req, res) => {
-    try {
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-      const users =
-        await User.find()
-          .sort({
-            createdAt: -1
-          });
+    user.password = hashedPassword;
 
-      res.status(200).json({
-        success: true,
-        count:
-          users.length,
-        data: users
-      });
+    user.OTP = null;
+    user.OTPExpires = null;
 
-    } catch (error) {
-      res.status(500).json({
-        success: false,
-        message:
-          error.message
-      });
-    }
-  };
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Password reset successfully",
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+exports.getAllUsers = async (req, res) => {
+  try {
+    const users = await User.find().sort({
+      createdAt: -1,
+    });
+
+    res.status(200).json({
+      success: true,
+      count: users.length,
+      data: users,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
 
 /*
 GET USERS COUNT
 */
-exports.getUsersCount =
-  async (req, res) => {
-    try {
-
-      const totalUsers =
-        await User.countDocuments();
-
-      res.status(200).json({
-        success: true,
-        totalUsers
-      });
-
-    } catch (error) {
-      res.status(500).json({
-        success: false,
-        message:
-          error.message
-      });
-    }
-  };
-
-exports.getProfileSummary = async (
-  req,
-  res
-) => {
-
+exports.getUsersCount = async (req, res) => {
   try {
+    const totalUsers = await User.countDocuments();
 
-    const { userId } =
-      req.params;
+    res.status(200).json({
+      success: true,
+      totalUsers,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+exports.getProfileSummary = async (req, res) => {
+  try {
+    const { userId } = req.params;
 
     // ======================
     // USER
     // ======================
 
-    const user =
-      await User.findById(userId)
-        .select(
-          "name email phone profileImage"
-        );
+    const user = await User.findById(userId).select(
+      "name email phone profileImage",
+    );
 
     if (!user) {
-
       return res.status(404).json({
-
         success: false,
 
-        message:
-          "User not found"
-
+        message: "User not found",
       });
-
     }
 
     // ======================
     // CART COUNT
     // ======================
 
-    const cart =
-      await Cart.findOne({
-        user: userId
-      })
-        .populate("items.product");
+    const cart = await Cart.findOne({
+      user: userId,
+    }).populate("items.product");
 
     let cartCount = 0;
 
     if (cart) {
-
       const validCartItems = [];
 
       for (const item of cart.items) {
-
-        const product =
-          item.product;
+        const product = item.product;
 
         if (!product) {
           continue;
         }
 
-        const selectedVariant =
-          product.variants?.id(
-            item.variantId
-          );
+        const selectedVariant = product.variants?.id(item.variantId);
 
         if (!selectedVariant) {
           continue;
         }
 
         validCartItems.push(item);
-
       }
 
       // Auto cleanup invalid items
 
-      if (
-        validCartItems.length !==
-        cart.items.length
-      ) {
-
-        cart.items =
-          validCartItems;
+      if (validCartItems.length !== cart.items.length) {
+        cart.items = validCartItems;
 
         await cart.save();
-
       }
 
-      cartCount =
-        validCartItems.length;
-
+      cartCount = validCartItems.length;
     }
 
     // ======================
     // WISHLIST COUNT
     // ======================
 
-    const wishlist =
-      await Wishlist.findOne({
-        user: userId
-      });
+    const wishlist = await Wishlist.findOne({
+      user: userId,
+    });
 
-    const wishlistCount =
-      wishlist?.items?.length || 0;
+    const wishlistCount = wishlist?.items?.length || 0;
 
     // ======================
     // ORDER COUNT
     // ======================
 
-    const ordersCount =
-      await Order.countDocuments({
-        user: userId
-      });
+    const ordersCount = await Order.countDocuments({
+      user: userId,
+    });
 
     // ======================
     // RESPONSE
     // ======================
 
     return res.status(200).json({
-
       success: true,
 
       data: {
-
         user: {
+          _id: user._id,
 
-          _id:
-            user._id,
+          name: user.name,
 
-          name:
-            user.name,
+          email: user.email,
 
-          email:
-            user.email,
+          phone: user.phone,
 
-          phone:
-            user.phone,
-
-          profileImage:
-            user.profileImage || ''
-
+          profileImage: user.profileImage || "",
         },
 
         counts: {
+          orders: ordersCount,
 
-          orders:
-            ordersCount,
+          wishlist: wishlistCount,
 
-          wishlist:
-            wishlistCount,
-
-          cart:
-            cartCount
-
-        }
-
-      }
-
+          cart: cartCount,
+        },
+      },
     });
-
   } catch (error) {
-
     console.log(error);
 
     return res.status(500).json({
-
       success: false,
 
-      message:
-        error.message
-
+      message: error.message,
     });
-
   }
-
 };
 
 /*
@@ -627,7 +456,6 @@ LOGOUT
 */
 exports.userLogout = async (req, res) => {
   try {
-
     const { userId } = req.body;
 
     const user = await User.findById(userId);
@@ -635,7 +463,7 @@ exports.userLogout = async (req, res) => {
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: "User not found"
+        message: "User not found",
       });
     }
 
@@ -645,35 +473,32 @@ exports.userLogout = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: "Logout successful"
+      message: "Logout successful",
     });
-
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
   }
 };
 
 // google with email
 exports.googleLogin = async (req, res) => {
-
   try {
-
     const { credential } = req.body;
 
     if (!credential) {
       return res.status(400).json({
         success: false,
-        message: "Google credential is required"
+        message: "Google credential is required",
       });
     }
 
     // Verify Google credential
     const ticket = await googleClient.verifyIdToken({
       idToken: credential,
-      audience: process.env.GOOGLE_CLIENT_ID
+      audience: process.env.GOOGLE_CLIENT_ID,
     });
 
     const payload = ticket.getPayload();
@@ -684,22 +509,18 @@ exports.googleLogin = async (req, res) => {
 
     // Find user by email
     let user = await User.findOne({
-      email: email.toLowerCase()
+      email: email.toLowerCase(),
     });
 
     // Existing user
     if (user) {
-
       user.googleId = googleId;
       user.isVerified = true;
-
     }
 
     // New Google user
     else {
-
       user = await User.create({
-
         name: name || "",
 
         email: email.toLowerCase(),
@@ -710,21 +531,19 @@ exports.googleLogin = async (req, res) => {
 
         googleId: googleId,
 
-        isVerified: true
-
+        isVerified: true,
       });
-
     }
 
     // Create JWT
     const token = jwt.sign(
       {
-        userId: user._id
+        userId: user._id,
       },
       "secretKey",
       {
-        expiresIn: "7d"
-      }
+        expiresIn: "7d",
+      },
     );
 
     user.token = token;
@@ -732,28 +551,22 @@ exports.googleLogin = async (req, res) => {
     await user.save();
 
     return res.status(200).json({
-
       success: true,
 
       message: "Google login successful",
 
       token: token,
 
-      user: user
-
+      user: user,
     });
-
   } catch (error) {
-
     console.log("Google Login Error:", error);
 
     return res.status(500).json({
       success: false,
-      message: error.message
+      message: error.message,
     });
-
   }
-
 };
 
 exports.updateProfile = async (req, res) => {
@@ -764,7 +577,7 @@ exports.updateProfile = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(userId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid User ID"
+        message: "Invalid User ID",
       });
     }
 
@@ -780,7 +593,7 @@ exports.updateProfile = async (req, res) => {
       city,
       state,
       pincode,
-      country
+      country,
     } = req.body;
 
     // Prepare Update Data
@@ -796,7 +609,7 @@ exports.updateProfile = async (req, res) => {
       city: city,
       state: state,
       pincode: pincode,
-      country: country
+      country: country,
     };
 
     // Remove undefined fields
@@ -810,37 +623,35 @@ exports.updateProfile = async (req, res) => {
     const updatedUser = await User.findByIdAndUpdate(
       userId,
       {
-        $set: updateData
+        $set: updateData,
       },
       {
         new: true,
-        runValidators: true
-      }
+        runValidators: true,
+      },
     ).select("-password -token -OTP");
 
     if (!updatedUser) {
       return res.status(404).json({
         success: false,
-        message: "User not found"
+        message: "User not found",
       });
     }
 
     return res.status(200).json({
       success: true,
       message: "Profile updated successfully",
-      data: updatedUser
+      data: updatedUser,
     });
-
   } catch (error) {
     console.error("Update Profile Error:", error);
 
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
-      error: error.message
+      error: error.message,
     });
   }
-
 };
 
 // GET USER BY ID
@@ -851,33 +662,33 @@ exports.getUserById = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(userId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid User ID"
+        message: "Invalid User ID",
       });
     }
 
-    const user = await User.findById(userId)
-      .select("-password -token -OTP -OTPExpires -newPhone -newEmail");
+    const user = await User.findById(userId).select(
+      "-password -token -OTP -OTPExpires -newPhone -newEmail",
+    );
 
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: "User not found"
+        message: "User not found",
       });
     }
 
     return res.status(200).json({
       success: true,
       message: "User details fetched successfully",
-      data: user
+      data: user,
     });
-
   } catch (error) {
     console.error("Get User By ID Error:", error);
 
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
-      error: error.message
+      error: error.message,
     });
   }
 };

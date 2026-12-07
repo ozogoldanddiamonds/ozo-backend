@@ -342,11 +342,11 @@ exports.checkCustomerMobile = async (req, res) => {
     });
   }
 };
+
 exports.verifyUserOtp = async (req, res) => {
   try {
     // 1. Normalize international phone
     const phoneData = normalizeInternationalPhone(req.body.phone);
-
     const { phone } = phoneData;
 
     const otp = String(req.body.otp || "").trim();
@@ -396,10 +396,18 @@ exports.verifyUserOtp = async (req, res) => {
       });
     }
 
-    // 5. Verify user
+    // 5. Verify user and reactivate deleted account
     const isNewUser = !user.isVerified;
 
     user.isVerified = true;
+
+    // Reactivate account only after successful OTP verification
+    if (user.isDeleted === true) {
+      user.isDeleted = false;
+      user.deletedAt = null;
+      user.accountDeletedAt = null;
+    }
+
     user.OTP = undefined;
     user.OTPExpires = undefined;
 
@@ -422,7 +430,6 @@ exports.verifyUserOtp = async (req, res) => {
 
       accessToken: sessionData.accessToken,
 
-      // Web refresh token remains HttpOnly cookie
       ...(isWeb
         ? {}
         : {
@@ -451,6 +458,116 @@ exports.verifyUserOtp = async (req, res) => {
     });
   }
 };
+
+// exports.verifyUserOtp = async (req, res) => {
+//   try {
+//     // 1. Normalize international phone
+//     const phoneData = normalizeInternationalPhone(req.body.phone);
+
+//     const { phone } = phoneData;
+
+//     const otp = String(req.body.otp || "").trim();
+
+//     if (!/^\d{6}$/.test(otp)) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Enter a valid 6-digit OTP",
+//       });
+//     }
+
+//     if (!process.env.OTP_SECRET || !process.env.JWT_SECRET) {
+//       return res.status(500).json({
+//         success: false,
+//         message: "Authentication environment variables are missing",
+//       });
+//     }
+
+//     // 2. Find user
+//     const user = await findUserByInternationalPhone(phoneData);
+
+//     if (!user || !user.OTP || !user.OTPExpires) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "OTP not found. Please request a new OTP",
+//       });
+//     }
+
+//     // 3. Check OTP expiry
+//     if (new Date(user.OTPExpires).getTime() < Date.now()) {
+//       user.OTP = undefined;
+//       user.OTPExpires = undefined;
+
+//       await user.save();
+
+//       return res.status(400).json({
+//         success: false,
+//         message: "OTP expired. Please request a new OTP",
+//       });
+//     }
+
+//     // 4. Compare OTP
+//     if (!compareOtp(user.OTP, otp)) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Invalid OTP",
+//       });
+//     }
+
+//     // 5. Verify user
+//     const isNewUser = !user.isVerified;
+
+//     user.isVerified = true;
+//     user.OTP = undefined;
+//     user.OTPExpires = undefined;
+
+//     await user.save();
+
+//     // 6. Create independent device session
+//     const sessionData = await createUserSession(user, req);
+
+//     const isWeb = sessionData.platform === "web";
+
+//     if (isWeb) {
+//       setRefreshCookie(res, sessionData.refreshToken);
+//     }
+
+//     // 7. Return response
+//     return res.status(200).json({
+//       success: true,
+//       message: "Login successful",
+//       isNewUser,
+
+//       accessToken: sessionData.accessToken,
+
+//       // Web refresh token remains HttpOnly cookie
+//       ...(isWeb
+//         ? {}
+//         : {
+//             refreshToken: sessionData.refreshToken,
+//           }),
+
+//       sessionId: sessionData.sessionId,
+//       deviceId: sessionData.deviceId,
+//       expiresIn: ACCESS_TOKEN_SECONDS,
+
+//       user: safeUser(user),
+//     });
+//   } catch (error) {
+//     console.error("Verify OTP Error:", error);
+
+//     const statusCode =
+//       error.message.includes("valid") ||
+//       error.message.includes("Please enter") ||
+//       error.message.includes("already associated")
+//         ? 400
+//         : 500;
+
+//     return res.status(statusCode).json({
+//       success: false,
+//       message: error.message || "OTP verification failed",
+//     });
+//   }
+// };
 
 // exports.sendUserOtp = async (req, res) => {
 //   let user;
@@ -867,6 +984,7 @@ exports.sendOrderWhatsApp = async (req, res) => {
 };
 
 // DELETE CUSTOMER ACCOUNT
+
 exports.deleteMyAccount = async (req, res) => {
   try {
     // 1. Get authenticated customer ID
@@ -879,62 +997,51 @@ exports.deleteMyAccount = async (req, res) => {
       });
     }
 
-    // 2. Find customer
+    // 2. Find active customer
     const user = await User.findById(userId);
 
-    if (!user || user.accountDeletedAt) {
+    if (!user || user.isDeleted) {
       return res.status(404).json({
         success: false,
         message: "Active customer account not found",
       });
     }
 
-    // 3. Anonymize personal details
-    user.name = "Deleted User";
+    // 3. Soft delete account
+    user.isDeleted = true;
+    user.deletedAt = new Date();
+    user.accountDeletionRequestedAt = new Date();
 
-    user.phone = undefined;
-    user.phoneCountryCode = undefined;
-
-    user.googleId = undefined;
+    // Revoke stored session token
     user.token = undefined;
 
-    user.gender = "";
-    user.dateOfBirth = null;
-    user.anniversaryDate = null;
-
-    user.addressLine1 = "";
-    user.addressLine2 = "";
-    user.city = "";
-    user.state = "";
-    user.pincode = "";
-    user.country = "";
-
-    user.newPhone = undefined;
-    user.newEmail = undefined;
-
+    // Clear OTP details
     user.OTP = undefined;
     user.OTPExpires = undefined;
 
+    user.accountDeletionOtp = undefined;
+    user.accountDeletionOtpExpires = undefined;
+
     user.isVerified = false;
 
-    user.accountDeletionRequestedAt = new Date();
-    user.accountDeletedAt = new Date();
+    // IMPORTANT:
+    // Do not delete or modify user ID.
+    // Do not delete orders, schemes or installment records.
+    // Preserve customer identity for existing transactions.
 
     await user.save();
 
-    // 4. Revoke all sessions
-    // TODO: Add after checking your session schema.
-
     return res.status(200).json({
       success: true,
-      message: "Your account has been deleted successfully.",
+      message:
+        "Your account has been deactivated successfully. Your existing orders and scheme records will be retained.",
     });
   } catch (error) {
     console.error("DELETE ACCOUNT ERROR:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to delete your account",
+      message: "Unable to process account deletion",
       error: error.message,
     });
   }
