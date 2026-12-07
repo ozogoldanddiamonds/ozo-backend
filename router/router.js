@@ -1,340 +1,186 @@
 const express = require("express");
 const router = express.Router();
-const { getAdminDashboard } = require("../controllers/admin.controller");
+const {getAdminDashboard} = require("../controllers/admin.controller");
 // router.post("/upload", upload.single("image"), uploadImage);
 
 const {
-  register,
-  login,
-  forgotPassword,
-  resetPassword,
-  getAllSubBranches,
-  updateSubBranch,
-  getSubBranchById,
-  deleteSubBranch,
-  getBranchList,
-  updateSubBranchStatus,
+    register,
+    login,
+    forgotPassword,
+    resetPassword,
+    getAllSubBranches,
+    updateSubBranch,
+    getSubBranchById,
+    deleteSubBranch,
+    getBranchList,
+    updateSubBranchStatus
 } = require("../controllers/user.controller");
+const {createGoldRate, getAllGoldRates, getGoldRateById, updateGoldRate, deleteGoldRate} = require("../controllers/goldrate.controller");
+const {createCategory, getAllCategories, getCategoryById, updateCategory, deleteCategory} = require("../controllers/category.controller");
+const {getSubCategoryByCategory, createSubCategory, getAllSubCategories, getSubCategoryById, updateSubCategory, deleteSubCategory} = require("../controllers/subcategory.controller");
 const {
-  createGoldRate,
-  getAllGoldRates,
-  getGoldRateById,
-  updateGoldRate,
-  deleteGoldRate,
-} = require("../controllers/goldrate.controller");
-const {
-  createCategory,
-  getAllCategories,
-  getCategoryById,
-  updateCategory,
-  deleteCategory,
-} = require("../controllers/category.controller");
-const {
-  getSubCategoryByCategory,
-  createSubCategory,
-  getAllSubCategories,
-  getSubCategoryById,
-  updateSubCategory,
-  deleteSubCategory,
-} = require("../controllers/subcategory.controller");
-const {
-  getSubSubCategoryBySubCategory,
-  createSubSubCategory,
-  getAllSubSubCategories,
-  getSubSubCategoryById,
-  updateSubSubCategory,
-  deleteSubSubCategory,
+    getSubSubCategoryBySubCategory,
+    createSubSubCategory,
+    getAllSubSubCategories,
+    getSubSubCategoryById,
+    updateSubSubCategory,
+    deleteSubSubCategory
 } = require("../controllers/subsubcategory.controller");
 const {
-  createProduct,
-  getAllProducts,
-  getAllProductsWithPagination,
-  getProductsByType,
-  getProductById,
-  updateProduct,
-  deleteProduct,
-  getProductsByCategory,
-  getProductsByCategoryId,
-  changeProductStatus,
+    createProduct,
+    getAllProducts,
+    getAllProductsWithPagination,
+    getProductsByType,
+    getProductById,
+    updateProduct,
+    deleteProduct,
+    getProductsByCategory,
+    getProductsByCategoryId,
+    changeProductStatus
 } = require("../controllers/product.controller");
 
+const {sendUserOtp, checkCustomerMobile, verifyUserOtp, resendUserOtp, refreshUserToken, logoutUser, sendOrderWhatsApp, deleteMyAccount} = require("../controllers/user-otp-controller");
 const {
-  sendUserOtp,
-  checkCustomerMobile,
-  verifyUserOtp,
-  resendUserOtp,
-  refreshUserToken,
-  logoutUser,
-  sendOrderWhatsApp,
-  deleteMyAccount,
-} = require("../controllers/user-otp-controller");
-const {
-  getAllUsers,
-  getUsersCount,
-  getProfileSummary,
-  userLogout,
-  Userregister,
-  userLogin,
-  userforgotPassword,
-  verifyOTP,
-  resendOTP,
-  userresetPassword,
-  googleLogin,
-  updateProfile,
-  getUserById,
+    getAllUsers,
+    getUsersCount,
+    getProfileSummary,
+    userLogout,
+    Userregister,
+    userLogin,
+    userforgotPassword,
+    verifyOTP,
+    resendOTP,
+    userresetPassword,
+    googleLogin,
+    updateProfile,
+    getUserById
 } = require("../controllers/userlogin.controller");
+const {addToCart, getCart, updateCartItem, removeCartItem, clearCart} = require("../controllers/cart.controller");
+const {addToWishlist, getWishlist, removeWishlistItem} = require("../controllers/wishlist.controller");
+const {createAddress, getAddresses, getAddressById, updateAddress, deleteAddress, getAllAddresses, setDefaultAddress} = require("../controllers/address.controller");
+const {createBanner, updateBanner, getAllBanners, deleteBanner} = require("../controllers/banner.controller");
+const {createContact, getAllContacts, getContactById, updateContact, deleteContact} = require("../controllers/contact.controller");
+const {createCoupon, getAllCoupons, getCouponById, updateCoupon, deleteCoupon} = require("../controllers/coupon.controller");
+const {createReview, getAllReviews, getReviewById, getProductReviews, updateReview, deleteReview} = require("../controllers/review.controller");
+const {createMetalRate, getAllMetalRates, getMetalRateById, updateMetalRate, deleteMetalRate, toggleMetalRateStatus} = require("../controllers/metal-rate.controller");
+const {createStoneRate, getAllStoneRates, getStoneRateById, updateStoneRate, deleteStoneRate, toggleStoneRateStatus} = require("../controllers/stone-rate.controller");
 const {
-  addToCart,
-  getCart,
-  updateCartItem,
-  removeCartItem,
-  clearCart,
-} = require("../controllers/cart.controller");
-const {
-  addToWishlist,
-  getWishlist,
-  removeWishlistItem,
-} = require("../controllers/wishlist.controller");
-const {
-  createAddress,
-  getAddresses,
-  getAddressById,
-  updateAddress,
-  deleteAddress,
-  getAllAddresses,
-  setDefaultAddress,
-} = require("../controllers/address.controller");
-const {
-  createBanner,
-  updateBanner,
-  getAllBanners,
-  deleteBanner,
-} = require("../controllers/banner.controller");
-const {
-  createContact,
-  getAllContacts,
-  getContactById,
-  updateContact,
-  deleteContact,
-} = require("../controllers/contact.controller");
-const {
-  createCoupon,
-  getAllCoupons,
-  getCouponById,
-  updateCoupon,
-  deleteCoupon,
-} = require("../controllers/coupon.controller");
-const {
-  createReview,
-  getAllReviews,
-  getReviewById,
-  getProductReviews,
-  updateReview,
-  deleteReview,
-} = require("../controllers/review.controller");
-const {
-  createMetalRate,
-  getAllMetalRates,
-  getMetalRateById,
-  updateMetalRate,
-  deleteMetalRate,
-  toggleMetalRateStatus,
-} = require("../controllers/metal-rate.controller");
-const {
-  createStoneRate,
-  getAllStoneRates,
-  getStoneRateById,
-  updateStoneRate,
-  deleteStoneRate,
-  toggleStoneRateStatus,
-} = require("../controllers/stone-rate.controller");
-const {
-  calculatePrice,
-  deleteOrder,
-  createRazorpayOrder,
-  verifyRazorpayPayment,
-  createOrder,
-  createPosRazorpayOrder,
-  verifyPosRazorpayPayment,
-  getAllOrders,
-  getCustomerOrders,
-  getAllBranchOrders,
-  getAllSubBranchOrders,
-  getOrderById,
-  getOrdersByUser,
-  getBranchOrders,
-  getSubBranchOrders,
+    calculatePrice,
+    deleteOrder,
+    createRazorpayOrder,
+    verifyRazorpayPayment,
+    createOrder,
+    createPosRazorpayOrder,
+    verifyPosRazorpayPayment,
+    getAllOrders,
+    getCustomerOrders,
+    getAllBranchOrders,
+    getAllSubBranchOrders,
+    getOrderById,
+    getOrdersByUser,
+    getBranchOrders,
+    getSubBranchOrders
 } = require("../controllers/order.controller");
 
+const {createSizeChart, getAllSizeCharts, getSizeChartBySubCategory, updateSizeChart, deleteSizeChart} = require("../controllers/size-chart.controller");
+const {createAds, getAllAds, getAdsById, updateSection, deleteAds, updateAdsStatus} = require("../controllers/adss.controller");
+const {createEmployee, getAllEmployees, getEmployeeById, updateEmployee, updateEmployeeStatus, deleteEmployee, getEmployeesByBranch} = require("../controllers/employee.controller");
+const {assignProductToSubBranch, getAssignedProducts, returnAssignedProduct, assignMultipleProducts, getAssignedProductsBySubBranch} = require("../controllers/assignProduct-subbranch");
+const {createScheme, getAllSchemes, getSchemeById, updateScheme, deleteScheme, updateSchemeStatus} = require("../controllers/scheme.controller");
+const {createUserScheme, getAllUserSchemes, getUserSchemeByUserId, updateUserScheme, deleteUserScheme, getUserSchemeById} = require("../controllers/userscheme.controller");
 const {
-  createSizeChart,
-  getAllSizeCharts,
-  getSizeChartBySubCategory,
-  updateSizeChart,
-  deleteSizeChart,
-} = require("../controllers/size-chart.controller");
-const {
-  createAds,
-  getAllAds,
-  getAdsById,
-  updateSection,
-  deleteAds,
-  updateAdsStatus,
-} = require("../controllers/adss.controller");
-const {
-  createEmployee,
-  getAllEmployees,
-  getEmployeeById,
-  updateEmployee,
-  updateEmployeeStatus,
-  deleteEmployee,
-  getEmployeesByBranch,
-} = require("../controllers/employee.controller");
-const {
-  assignProductToSubBranch,
-  getAssignedProducts,
-  returnAssignedProduct,
-  assignMultipleProducts,
-  getAssignedProductsBySubBranch,
-} = require("../controllers/assignProduct-subbranch");
-const {
-  createScheme,
-  getAllSchemes,
-  getSchemeById,
-  updateScheme,
-  deleteScheme,
-  updateSchemeStatus,
-} = require("../controllers/scheme.controller");
-const {
-  createUserScheme,
-  getAllUserSchemes,
-  getUserSchemeByUserId,
-  updateUserScheme,
-  deleteUserScheme,
-  getUserSchemeById,
-} = require("../controllers/userscheme.controller");
-const {
-  createSchemeRazorpayOrder,
-  verifySchemeRazorpayPayment,
-  createPayment,
-  getAllPayments,
-  getPaymentById,
-  updatePayment,
-  deletePayment,
-  getUserPayments,
-  getPaymentHistory,
-  downloadSchemePaymentReceipt,
+    createSchemeRazorpayOrder,
+    verifySchemeRazorpayPayment,
+    createPayment,
+    getAllPayments,
+    getPaymentById,
+    updatePayment,
+    deletePayment,
+    getUserPayments,
+    getPaymentHistory,
+    downloadSchemePaymentReceipt
 } = require("../controllers/schema-payment.controller");
-const {
-  createBrand,
-  getAllBrands,
-  getActiveBrands,
-  getBrandById,
-  updateBrand,
-  deleteBrand,
-} = require("../controllers/brand.controller");
+const {createBrand, getAllBrands, getActiveBrands, getBrandById, updateBrand, deleteBrand} = require("../controllers/brand.controller");
 
 // const router = express.Router();
 
 const upload = require("../middleware/upload");
-const { verifyToken } = require("../middleware/auth");
+const {verifyToken} = require("../middleware/auth");
 
-const { uploadCertificate } = require("../controllers/upload.controller");
+const {uploadCertificate} = require("../controllers/upload.controller");
+const {createSupplier, getAllSuppliers, getActiveSuppliers, getSupplierById, updateSupplier, deleteSupplier, updateSupplierStatus} = require("../controllers/supplier.controller");
 const {
-  createSupplier,
-  getAllSuppliers,
-  getActiveSuppliers,
-  getSupplierById,
-  updateSupplier,
-  deleteSupplier,
-  updateSupplierStatus,
-} = require("../controllers/supplier.controller");
-const {
-  createSupplierPurchase,
-  getAllSupplierPurchases,
-  getSupplierPurchaseById,
-  getSupplierPurchases,
-  updateSupplierPurchase,
-  addPurchaseDocument,
-  deletePurchaseDocument,
-  updatePurchasePaymentStatus,
-  updateSupplierPurchaseStatus,
-  deleteSupplierPurchase,
+    createSupplierPurchase,
+    getAllSupplierPurchases,
+    getSupplierPurchaseById,
+    getSupplierPurchases,
+    updateSupplierPurchase,
+    addPurchaseDocument,
+    deletePurchaseDocument,
+    updatePurchasePaymentStatus,
+    updateSupplierPurchaseStatus,
+    deleteSupplierPurchase
 } = require("../controllers/supplier-purchase.controller");
 const {
-  createSupplierPurchaseItem,
-  getAllSupplierPurchaseItems,
-  getPurchaseItemsByPurchase,
-  getPurchaseItemsByProduct,
-  getPurchaseItemsByVariant,
-  updateSupplierPurchaseItem,
-  deleteSupplierPurchaseItem,
-  getSupplierPurchaseItemById,
+    createSupplierPurchaseItem,
+    getAllSupplierPurchaseItems,
+    getPurchaseItemsByPurchase,
+    getPurchaseItemsByProduct,
+    getPurchaseItemsByVariant,
+    updateSupplierPurchaseItem,
+    deleteSupplierPurchaseItem,
+    getSupplierPurchaseItemById,
+    createSupplierPurchaseReturn
 } = require("../controllers/supplier-purchase-items.controller");
+const {createMaker, getAllMakers, getActiveMakers, getMakerById, updateMaker, deleteMaker, updateMakerStatus} = require("../controllers/maker.controller");
 const {
-  createMaker,
-  getAllMakers,
-  getActiveMakers,
-  getMakerById,
-  updateMaker,
-  deleteMaker,
-  updateMakerStatus,
-} = require("../controllers/maker.controller");
-const {
-  createMakerProduction,
-  getAllMakerProductions,
-  getMakerProductionById,
-  getMakerProductionsByMaker,
-  updateMakerProduction,
-  updateMakerProductionStatus,
-  deleteMakerProduction,
+    createMakerProduction,
+    getAllMakerProductions,
+    getMakerProductionById,
+    getMakerProductionsByMaker,
+    updateMakerProduction,
+    updateMakerProductionStatus,
+    deleteMakerProduction
 } = require("../controllers/maker-production.controller");
 const {
-  createMakerProductionItem,
-  getAllMakerProductionItems,
-  getProductionItems,
-  getProductProductionItems,
-  getVariantProductionItems,
-  getMakerProductionItemById,
-  updateMakerProductionItem,
-  deleteMakerProductionItem,
+    createMakerProductionItem,
+    getAllMakerProductionItems,
+    getProductionItems,
+    getProductProductionItems,
+    getVariantProductionItems,
+    getMakerProductionItemById,
+    updateMakerProductionItem,
+    deleteMakerProductionItem,
+    createMakerProductionReturn
 } = require("../controllers/maker-production-item.controller");
 
 const {
-  createCustomDesignRequest,
-  getMyCustomDesignRequests,
-  getMyCustomDesignRequestById,
-  cancelMyCustomDesignRequest,
-  getAllCustomDesignRequests,
-  getCustomDesignRequestById,
-  updateCustomDesignRequestStatus,
-  updateCustomDesignRequestNotes,
-  deleteCustomDesignRequest,
-  updateMyCustomDesignRequest,
+    createCustomDesignRequest,
+    getMyCustomDesignRequests,
+    getMyCustomDesignRequestById,
+    cancelMyCustomDesignRequest,
+    getAllCustomDesignRequests,
+    getCustomDesignRequestById,
+    updateCustomDesignRequestStatus,
+    updateCustomDesignRequestNotes,
+    deleteCustomDesignRequest,
+    updateMyCustomDesignRequest
 } = require("../controllers/custom-design.controller");
+const {getMetaKeyWord, upsertMetaKeyWordsSEO, getMetaKeywordsSEOById} = require("../controllers/meta-key-words.controller");
 const {
-  getMetaKeyWord,
-  upsertMetaKeyWordsSEO,
-  getMetaKeywordsSEOById,
-} = require("../controllers/meta-key-words.controller");
-const {
-  verifyPickupAddress,
-  checkDeliveryPincode,
-  saveShipmentPackages,
-  bookSequelShipment,
-  getSequelShipmentTracking,
-  trackMultipleOrders,
-  cancelSequelShipmentOrder,
-  downloadOrderPOD,
+    verifyPickupAddress,
+    checkDeliveryPincode,
+    saveShipmentPackages,
+    bookSequelShipment,
+    getSequelShipmentTracking,
+    trackMultipleOrders,
+    cancelSequelShipmentOrder,
+    downloadOrderPOD
 } = require("../controllers/sequel247.controller");
-const {
-  fetchWhatsAppTemplates,
-} = require("../controllers/whatsapp.controller");
-const {
-  razorpayWebhook,
-} = require("../controllers/razorpay-webhook.controller");
+const {fetchWhatsAppTemplates} = require("../controllers/whatsapp.controller");
+const {razorpayWebhook} = require("../controllers/razorpay-webhook.controller");
 
-const { downloadOrderInvoice } = require("../controllers/invoice.controller");
+const {downloadOrderInvoice} = require("../controllers/invoice.controller");
 
 router.post("/create-contact", createContact);
 router.get("/getall-contact", getAllContacts);
@@ -377,41 +223,30 @@ router.put("/Updatesubcategory/:id", upload.single("image"), updateSubCategory);
 router.delete("/Deletesubcategory/:id", deleteSubCategory);
 router.get("/get-subcategoryby-category/:categoryId", getSubCategoryByCategory);
 
-router.post(
-  "/Create-sub-subcategory",
-  upload.single("image"),
-  createSubSubCategory,
-);
+router.post("/Create-sub-subcategory", upload.single("image"), createSubSubCategory);
 router.get("/get-subsubcategory", getAllSubSubCategories);
 router.get("/getById-subsubcategory/:id", getSubSubCategoryById);
-router.put(
-  "/Update_subsubcategory/:id",
-  upload.single("image"),
-  updateSubSubCategory,
-);
+router.put("/Update_subsubcategory/:id", upload.single("image"), updateSubSubCategory);
 router.delete("/subsubcategory/:id", deleteSubSubCategory);
-router.get(
-  "/get-subsubcategorybysubcategory/:subCategoryId",
-  getSubSubCategoryBySubCategory,
-);
+router.get("/get-subsubcategorybysubcategory/:subCategoryId", getSubSubCategoryBySubCategory);
 
 router.post(
-  "/create-product",
-  upload.fields([
-    { name: "images", maxCount: 10 },
-    { name: "certificate", maxCount: 1 },
-    { name: "video", maxCount: 1 },
-  ]),
-  createProduct,
+    "/create-product",
+    upload.fields([
+        {name: "images", maxCount: 10},
+        {name: "certificate", maxCount: 1},
+        {name: "video", maxCount: 1}
+    ]),
+    createProduct
 );
 router.put(
-  "/update-product/:id",
-  upload.fields([
-    { name: "images", maxCount: 10 },
-    { name: "video", maxCount: 1 },
-    { name: "certificate", maxCount: 5 },
-  ]),
-  updateProduct,
+    "/update-product/:id",
+    upload.fields([
+        {name: "images", maxCount: 10},
+        {name: "video", maxCount: 1},
+        {name: "certificate", maxCount: 5}
+    ]),
+    updateProduct
 );
 router.get("/getAllProducts", getAllProducts);
 router.get("/getProductsByType/:type", getProductsByType);
@@ -473,12 +308,12 @@ router.delete("/Deletecoupon/:id", deleteCoupon);
 
 // router.post("/create-review",createReview);
 router.post(
-  "/create-review",
-  upload.fields([
-    { name: "images", maxCount: 10 },
-    { name: "videos", maxCount: 2 },
-  ]),
-  createReview,
+    "/create-review",
+    upload.fields([
+        {name: "images", maxCount: 10},
+        {name: "videos", maxCount: 2}
+    ]),
+    createReview
 );
 
 router.get("/getall-review", getAllReviews);
@@ -511,10 +346,7 @@ router.patch("/toggleStoneRateStatus/:id/status", toggleStoneRateStatus);
 
 router.post("/create-size-chart", upload.single("image"), createSizeChart);
 router.get("/get-all-size-charts", getAllSizeCharts);
-router.get(
-  "/get-size-chart-by-sub-category/:subCategoryId",
-  getSizeChartBySubCategory,
-);
+router.get("/get-size-chart-by-sub-category/:subCategoryId", getSizeChartBySubCategory);
 router.put("/update-size-chart/:id", upload.single("image"), updateSizeChart);
 router.delete("/delete-size-chart/:id", deleteSizeChart);
 
@@ -522,11 +354,7 @@ router.post("/createRazorpayOrder", verifyToken, createRazorpayOrder);
 router.post("/verifyRazorpayPayment", verifyToken, verifyRazorpayPayment);
 router.post("/createOrder", createOrder);
 router.post("/pos/create-razorpay-order", verifyToken, createPosRazorpayOrder);
-router.post(
-  "/pos/verify-razorpay-payment",
-  verifyToken,
-  verifyPosRazorpayPayment,
-);
+router.post("/pos/verify-razorpay-payment", verifyToken, verifyPosRazorpayPayment);
 router.get("/getAllOrders", getAllOrders);
 router.get("/admin/orders/customers", getCustomerOrders);
 router.get("/admin/orders/branch", getAllBranchOrders);
@@ -541,13 +369,13 @@ router.delete("/delete-order/:id", deleteOrder);
 
 router.post("/create-ads", createAds);
 router.post(
-  "/createAds",
-  upload.fields([
-    { name: "section1Images", maxCount: 1 },
-    { name: "section2Images", maxCount: 1 },
-    { name: "section3Images", maxCount: 1 },
-  ]),
-  createAds,
+    "/createAds",
+    upload.fields([
+        {name: "section1Images", maxCount: 1},
+        {name: "section2Images", maxCount: 1},
+        {name: "section3Images", maxCount: 1}
+    ]),
+    createAds
 );
 router.get("/get-all-ads", getAllAds);
 router.get("/get-ads/:id", getAdsById);
@@ -558,22 +386,22 @@ router.put("/updateAdsStatus/:id", updateAdsStatus);
 // CREATE
 
 router.post(
-  "/create-employee",
+    "/create-employee",
 
-  upload.fields([
-    {
-      name: "photo",
+    upload.fields([
+        {
+            name: "photo",
 
-      maxCount: 1,
-    },
+            maxCount: 1
+        },
 
-    {
-      name: "aadhaarImage",
+        {
+            name: "aadhaarImage",
 
-      maxCount: 1,
-    },
-  ]),
-  createEmployee,
+            maxCount: 1
+        }
+    ]),
+    createEmployee
 );
 
 router.get("/get-all-employees", getAllEmployees);
@@ -583,23 +411,23 @@ router.get("/get-employeebyid/:id", getEmployeeById);
 router.get("/branch-employees", verifyToken, getEmployeesByBranch);
 
 router.put(
-  "/update-employee/:id",
+    "/update-employee/:id",
 
-  upload.fields([
-    {
-      name: "photo",
+    upload.fields([
+        {
+            name: "photo",
 
-      maxCount: 1,
-    },
+            maxCount: 1
+        },
 
-    {
-      name: "aadhaarImage",
+        {
+            name: "aadhaarImage",
 
-      maxCount: 1,
-    },
-  ]),
+            maxCount: 1
+        }
+    ]),
 
-  updateEmployee,
+    updateEmployee
 );
 router.post("/create-employee", verifyToken, createEmployee);
 
@@ -610,16 +438,8 @@ router.get("/assigned-products", verifyToken, getAssignedProducts);
 // router.get("/assigned-products/:subBranchId", getAssignedProducts);
 router.post("/return-product", returnAssignedProduct);
 router.post("/assign-multiple-products", verifyToken, assignMultipleProducts);
-router.get(
-  "/getassigned-products/:subBranchId",
-  verifyToken,
-  getAssignedProductsBySubBranch,
-);
-router.get(
-  "/my-assigned-products",
-  verifyToken,
-  getAssignedProductsBySubBranch,
-);
+router.get("/getassigned-products/:subBranchId", verifyToken, getAssignedProductsBySubBranch);
+router.get("/my-assigned-products", verifyToken, getAssignedProductsBySubBranch);
 
 // sceams
 // Create
@@ -638,16 +458,8 @@ router.put("/update-user-scheme/:id", updateUserScheme);
 router.delete("/delete-user-scheme/:id", deleteUserScheme);
 router.get("/get-user-scheme/:userId/:userSchemeId", getUserSchemeById);
 
-router.post(
-  "/create-scheme-razorpay-order",
-  verifyToken,
-  createSchemeRazorpayOrder,
-);
-router.post(
-  "/verify-scheme-razorpay-payment",
-  verifyToken,
-  verifySchemeRazorpayPayment,
-);
+router.post("/create-scheme-razorpay-order", verifyToken, createSchemeRazorpayOrder);
+router.post("/verify-scheme-razorpay-payment", verifyToken, verifySchemeRazorpayPayment);
 router.post("/create-payment", createPayment);
 router.get("/get-all-payments", getAllPayments);
 router.get("/get-payment/:id", getPaymentById);
@@ -655,11 +467,7 @@ router.put("/update-payment/:id", updatePayment);
 router.delete("/delete-payment/:id", deletePayment);
 router.get("/get-user-payments/:userId", getUserPayments);
 router.get("/get-payment-history/:subscriptionId", getPaymentHistory);
-router.get(
-  "/payments/:paymentId/receipt/download",
-  verifyToken,
-  downloadSchemePaymentReceipt,
-);
+router.get("/payments/:paymentId/receipt/download", verifyToken, downloadSchemePaymentReceipt);
 // Supplier Purchase routes
 router.post("/create-supplier", createSupplier);
 router.get("/get-all-suppliers", getAllSuppliers);
@@ -670,33 +478,15 @@ router.delete("/delete-supplier/:id", deleteSupplier);
 router.put("/update-supplier-status/:id", updateSupplierStatus);
 
 // Supplier Purchase
-router.post(
-  "/create-supplier-purchase",
-  upload.array("documents", 10),
-  createSupplierPurchase,
-);
+router.post("/create-supplier-purchase", upload.array("documents", 10), createSupplierPurchase);
 router.get("/get-all-supplier-purchases", getAllSupplierPurchases);
 router.get("/get-supplier-purchase/:id", getSupplierPurchaseById);
-router.put(
-  "/update-supplier-purchase/:id",
-  upload.array("documents", 10),
-  updateSupplierPurchase,
-);
+router.put("/update-supplier-purchase/:id", upload.array("documents", 10), updateSupplierPurchase);
 router.get("/get-supplier-purchases/:supplierId", getSupplierPurchases);
-router.post(
-  "/add-purchase-document/:id",
-  upload.single("document"),
-  addPurchaseDocument,
-);
-router.delete(
-  "/delete-purchase-document/:id/:documentId",
-  deletePurchaseDocument,
-);
+router.post("/add-purchase-document/:id", upload.single("document"), addPurchaseDocument);
+router.delete("/delete-purchase-document/:id/:documentId", deletePurchaseDocument);
 router.put("/update-purchase-payment-status/:id", updatePurchasePaymentStatus);
-router.put(
-  "/update-supplier-purchase-status/:id",
-  updateSupplierPurchaseStatus,
-);
+router.put("/update-supplier-purchase-status/:id", updateSupplierPurchaseStatus);
 router.delete("/delete-supplier-purchase/:id", deleteSupplierPurchase);
 
 // Supplier Purchase Items
@@ -709,6 +499,7 @@ router.get("/get-variant-purchase-items/:variantId", getPurchaseItemsByVariant);
 router.put("/update-supplier-purchase-item/:id", updateSupplierPurchaseItem);
 router.delete("/delete-supplier-purchase-item/:id", deleteSupplierPurchaseItem);
 router.get("/get-purchase-items/:id", getSupplierPurchaseItemById);
+router.post("/supplier-purchase-return", createSupplierPurchaseReturn);
 
 router.post("/create-maker", createMaker);
 router.get("/get-all-makers", getAllMakers);
@@ -729,18 +520,12 @@ router.delete("/delete-maker-production/:id", deleteMakerProduction);
 router.post("/create-maker-production-item", createMakerProductionItem);
 router.get("/get-all-maker-production-items", getAllMakerProductionItems);
 router.get("/get-production-items/:productionId", getProductionItems);
-router.get(
-  "/get-product-production-items/:productId",
-  getProductProductionItems,
-);
-router.get(
-  "/get-variant-production-items/:variantId",
-  getVariantProductionItems,
-);
+router.get("/get-product-production-items/:productId", getProductProductionItems);
+router.get("/get-variant-production-items/:variantId", getVariantProductionItems);
 router.get("/get-maker-production-item/:id", getMakerProductionItemById);
 router.put("/update-maker-production-item/:id", updateMakerProductionItem);
 router.delete("/delete-maker-production-item/:id", deleteMakerProductionItem);
-
+router.post("/maker-production-return", createMakerProductionReturn);
 // =====================================================
 // CREATE BRAND
 // =====================================================
@@ -757,12 +542,7 @@ router.delete("/delete-brand/:id", deleteBrand);
 // ===============================
 
 // Create request with multiple images
-router.post(
-  "/create",
-  verifyToken,
-  upload.array("referenceImages", 5),
-  createCustomDesignRequest,
-);
+router.post("/create", verifyToken, upload.array("referenceImages", 5), createCustomDesignRequest);
 
 // Get all requests belonging to logged-in customer
 router.get("/my-requests", verifyToken, getMyCustomDesignRequests);
@@ -777,53 +557,28 @@ router.put("/cancel/:id", verifyToken, cancelMyCustomDesignRequest);
 
 router.get("/allcustomdesigen", verifyToken, getAllCustomDesignRequests);
 
-router.get(
-  "/allcustomdesigenById/:id",
-  verifyToken,
-  getCustomDesignRequestById,
-);
+router.get("/allcustomdesigenById/:id", verifyToken, getCustomDesignRequestById);
 
 router.put("/:id/status", verifyToken, updateCustomDesignRequestStatus);
 
 router.put("/:id/notes", verifyToken, updateCustomDesignRequestNotes);
 
-router.delete(
-  "/custom-design-delet/:id",
-  verifyToken,
-  deleteCustomDesignRequest,
-);
+router.delete("/custom-design-delet/:id", verifyToken, deleteCustomDesignRequest);
 
-router.put(
-  "/update-custondesigen/:id",
-  verifyToken,
-  upload.array("referenceImages", 5),
-  updateMyCustomDesignRequest,
-);
+router.put("/update-custondesigen/:id", verifyToken, upload.array("referenceImages", 5), updateMyCustomDesignRequest);
 
 // Public: frontend homepage reads SEO settings
 router.get("/get-meta-keyowords-seo", getMetaKeyWord);
-router.put(
-  "/update-meta-keyowords-seo",
-  upsertMetaKeyWordsSEO,
-  getMetaKeywordsSEOById,
-);
+router.put("/update-meta-keyowords-seo", upsertMetaKeyWordsSEO, getMetaKeywordsSEOById);
 router.get("/getMetaKeywordsSEOById/:id", getMetaKeywordsSEOById);
 
 router.get("/verify-pickup", verifyToken, verifyPickupAddress);
 router.post("/check-pincode", checkDeliveryPincode);
 router.put("/orders/:id/shipment-packages", verifyToken, saveShipmentPackages);
 router.post("/orders/:id/book-shipment", verifyToken, bookSequelShipment);
-router.get(
-  "/orders/:id/track-shipment",
-  verifyToken,
-  getSequelShipmentTracking,
-);
+router.get("/orders/:id/track-shipment", verifyToken, getSequelShipmentTracking);
 router.post("/orders/track-shipments/bulk", verifyToken, trackMultipleOrders);
-router.post(
-  "/orders/:id/cancel-shipment",
-  verifyToken,
-  cancelSequelShipmentOrder,
-);
+router.post("/orders/:id/cancel-shipment", verifyToken, cancelSequelShipmentOrder);
 router.post("/orders/:id/download-pod", verifyToken, downloadOrderPOD);
 
 router.get("/whatsapp/templates", verifyToken, fetchWhatsAppTemplates);

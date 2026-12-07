@@ -1,5 +1,4 @@
-const Contact =
-  require("../models/contact");
+const Contact = require("../models/contact");
 const User = require("../models/user-login");
 
 /*
@@ -8,129 +7,84 @@ CREATE CONTACT
 =====================================
 */
 
-exports.createContact =
-  async (req, res) => {
-
+exports.createContact = async (req, res) => {
     try {
+        const {user, name, email, phone, subject, message} = req.body;
 
-      const {
-        user,
-        name,
-        email,
-        phone,
-        subject,
-        message
-      } = req.body;
+        // =====================
+        // USER VALIDATION
+        // =====================
 
-      // =====================
-      // USER VALIDATION
-      // =====================
+        if (!user) {
+            return res.status(400).json({
+                success: false,
 
-      if (!user) {
+                message: "Please login first"
+            });
+        }
 
-        return res.status(400).json({
+        const userExists = await User.findById(user);
 
-          success: false,
+        if (!userExists) {
+            return res.status(404).json({
+                success: false,
 
-          message:
-            "Please login first"
+                message: "User not found"
+            });
+        }
 
+        // =====================
+        // FORM VALIDATION
+        // =====================
+
+        if (!name || !email || !phone) {
+            return res.status(400).json({
+                success: false,
+
+                message: "Name, Email and Phone are required"
+            });
+        }
+
+        // =====================
+        // CREATE CONTACT
+        // =====================
+
+        const contact = await Contact.create({
+            user,
+
+            name,
+
+            email,
+
+            phone,
+
+            subject,
+
+            message
         });
+        console.log("CONTACT", contact);
 
-      }
+        // =====================
+        // RESPONSE
+        // =====================
 
-      const userExists =
-        await User.findById(user);
+        res.status(201).json({
+            success: true,
 
-      if (!userExists) {
+            message: "Contact created successfully",
 
-        return res.status(404).json({
-
-          success: false,
-
-          message:
-            "User not found"
-
+            data: contact
         });
-
-      }
-
-      // =====================
-      // FORM VALIDATION
-      // =====================
-
-      if (
-        !name ||
-        !email ||
-        !phone
-      ) {
-
-        return res.status(400).json({
-
-          success: false,
-
-          message:
-            "Name, Email and Phone are required"
-
-        });
-
-      }
-
-      // =====================
-      // CREATE CONTACT
-      // =====================
-
-      const contact =
-        await Contact.create({
-
-          user,
-
-          name,
-
-          email,
-
-          phone,
-
-          subject,
-
-          message
-
-        });
-      console.log("CONTACT", contact);
-
-      // =====================
-      // RESPONSE
-      // =====================
-
-      res.status(201).json({
-
-        success: true,
-
-        message:
-          "Contact created successfully",
-
-        data:
-          contact
-
-      });
-
     } catch (error) {
+        console.log(error);
 
-      console.log(error);
+        res.status(500).json({
+            success: false,
 
-      res.status(500).json({
-
-        success: false,
-
-        message:
-          error.message
-
-      });
-
+            message: error.message
+        });
     }
-
-  };
-
+};
 
 /*
 =====================================
@@ -139,34 +93,14 @@ GET ALL CONTACTS
 */
 
 exports.getAllContacts = async (req, res) => {
-  try {
+    try {
+        const contacts = await Contact.find().populate("user", "name phone email createdAt").sort({createdAt: -1});
 
-    const contacts = await Contact.find()
-      .populate(
-        "user",
-        "name phone email createdAt"
-      )
-      .sort({
-        createdAt: -1
-      });
-
-    res.status(200).json({
-      success: true,
-      message: "Contacts fetched successfully",
-      data: contacts
-    });
-
-  } catch (error) {
-
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
-
-  }
+        res.status(200).json({success: true, message: "Contacts fetched successfully", data: contacts});
+    } catch (error) {
+        res.status(500).json({success: false, message: error.message});
+    }
 };
-
-
 
 /*
 =====================================
@@ -174,59 +108,33 @@ GET SINGLE CONTACT
 =====================================
 */
 
-exports.getContactById =
-  async (req, res) => {
-
+exports.getContactById = async (req, res) => {
     try {
+        const contact = await Contact.findById(req.params.id);
 
-      const contact =
-        await Contact.findById(
-          req.params.id
-        );
+        if (!contact) {
+            return res.status(404).json({
+                success: false,
 
-      if (!contact) {
+                message: "Contact not found"
+            });
+        }
 
-        return res
-          .status(404)
-          .json({
+        res.status(200).json({
+            success: true,
 
+            message: "Contact fetched successfully",
+
+            data: contact
+        });
+    } catch (error) {
+        res.status(500).json({
             success: false,
 
-            message:
-              "Contact not found"
-
-          });
-
-      }
-
-      res.status(200).json({
-
-        success: true,
-
-        message:
-          "Contact fetched successfully",
-
-        data:
-          contact
-
-      });
-
-    } catch (error) {
-
-      res.status(500).json({
-
-        success: false,
-
-        message:
-          error.message
-
-      });
-
+            message: error.message
+        });
     }
-
-  };
-
-
+};
 
 /*
 =====================================
@@ -234,72 +142,41 @@ UPDATE CONTACT
 =====================================
 */
 
-exports.updateContact =
-  async (req, res) => {
-
+exports.updateContact = async (req, res) => {
     try {
+        const contact = await Contact.findById(req.params.id);
 
-      const contact =
-        await Contact.findById(
-          req.params.id
+        if (!contact) {
+            return res.status(404).json({
+                success: false,
+
+                message: "Contact not found"
+            });
+        }
+
+        const updatedContact = await Contact.findByIdAndUpdate(
+            req.params.id,
+
+            req.body,
+
+            {new: true}
         );
 
-      if (!contact) {
+        res.status(200).json({
+            success: true,
 
-        return res
-          .status(404)
-          .json({
+            message: "Contact updated successfully",
 
+            data: updatedContact
+        });
+    } catch (error) {
+        res.status(500).json({
             success: false,
 
-            message:
-              "Contact not found"
-
-          });
-
-      }
-
-      const updatedContact =
-        await Contact.findByIdAndUpdate(
-
-          req.params.id,
-
-          req.body,
-
-          {
-            new: true
-          }
-
-        );
-
-      res.status(200).json({
-
-        success: true,
-
-        message:
-          "Contact updated successfully",
-
-        data:
-          updatedContact
-
-      });
-
-    } catch (error) {
-
-      res.status(500).json({
-
-        success: false,
-
-        message:
-          error.message
-
-      });
-
+            message: error.message
+        });
     }
-
-  };
-
-
+};
 
 /*
 =====================================
@@ -307,51 +184,28 @@ DELETE CONTACT
 =====================================
 */
 
-exports.deleteContact =
-  async (req, res) => {
-
+exports.deleteContact = async (req, res) => {
     try {
+        const contact = await Contact.findByIdAndDelete(req.params.id);
 
-      const contact =
-        await Contact.findByIdAndDelete(
-          req.params.id
-        );
+        if (!contact) {
+            return res.status(404).json({
+                success: false,
 
-      if (!contact) {
+                message: "Contact not found"
+            });
+        }
 
-        return res
-          .status(404)
-          .json({
+        res.status(200).json({
+            success: true,
 
+            message: "Contact deleted successfully"
+        });
+    } catch (error) {
+        res.status(500).json({
             success: false,
 
-            message:
-              "Contact not found"
-
-          });
-
-      }
-
-      res.status(200).json({
-
-        success: true,
-
-        message:
-          "Contact deleted successfully"
-
-      });
-
-    } catch (error) {
-
-      res.status(500).json({
-
-        success: false,
-
-        message:
-          error.message
-
-      });
-
+            message: error.message
+        });
     }
-
-  };
+};

@@ -2,205 +2,77 @@ const mongoose = require("mongoose");
 const SupplierPurchaseItem = require("../models/supplier-purchase-items");
 const SupplierPurchase = require("../models/supplier-purchase");
 const Product = require("../models/product");
+const SupplierPurchaseReturn = require("../models/supplier-purchase-return");
 
 // =====================================================
 // CREATE SUPPLIER PURCHASE ITEM
 // =====================================================
 exports.createSupplierPurchaseItem = async (req, res) => {
-  try {
-    const {
-      purchase,
-      product,
-      variantId,
-      quantity,
-      purchasePrice,
-      supplierProductCode,
-      batchNumber,
-      discount,
-      tax,
-      totalAmount,
-      notes,
-    } = req.body;
-
-    // ==========================================
-    // 1. BASIC VALIDATION
-    // ==========================================
-
-    if (!purchase) {
-      return res.status(400).json({
-        success: false,
-        message: "Purchase is required",
-      });
+    try {
+        const {purchase, product, variantId, quantity, purchasePrice, supplierProductCode, batchNumber, discount, tax, totalAmount, notes} = req.body;
+        if (!purchase) {
+            return res.status(400).json({success: false, message: "Purchase is required"});
+        }
+        if (!product) {
+            return res.status(400).json({success: false, message: "Product is required"});
+        }
+        if (!variantId) {
+            return res.status(400).json({success: false, message: "Variant is required"});
+        }
+        const purchaseQuantity = Number(quantity);
+        if (!purchaseQuantity || purchaseQuantity < 1) {
+            return res.status(400).json({success: false, message: "Quantity must be greater than 0"});
+        }
+        const purchaseExists = await SupplierPurchase.findById(purchase);
+        if (!purchaseExists) {
+            return res.status(404).json({success: false, message: "Supplier Purchase not found"});
+        }
+        const existingProduct = await Product.findById(product);
+        if (!existingProduct) {
+            return res.status(404).json({success: false, message: "Product not found"});
+        }
+        const selectedVariant = existingProduct.variants.find((variant) => String(variant._id) === String(variantId));
+        if (!selectedVariant) {
+            return res.status(404).json({success: false, message: "Variant not found in selected product"});
+        }
+        const existingItem = await SupplierPurchaseItem.findOne({purchase: purchase, product: product, variantId: selectedVariant._id});
+        console.log("SUPPLIER PURCHASE PRODUCT:", existingProduct._id.toString());
+        console.log("REQUEST VARIANT ID:", variantId);
+        console.log("SELECTED VARIANT ID:", selectedVariant._id.toString());
+        if (existingItem) {
+            return res.status(400).json({success: false, message: "This product variant is already added to this purchase"});
+        }
+        const newItem = await SupplierPurchaseItem.create({
+            purchase: purchase,
+            product: product,
+            variantId: selectedVariant._id,
+            quantity: purchaseQuantity,
+            availableQuantity: purchaseQuantity,
+            purchasePrice: Number(purchasePrice) || 0,
+            supplierProductCode: supplierProductCode || "",
+            batchNumber: batchNumber || "",
+            discount: Number(discount) || 0,
+            tax: Number(tax) || 0,
+            totalAmount: Number(totalAmount) || 0,
+            notes: notes || ""
+        });
+        const oldStock = Number(selectedVariant.stock) || 0;
+        const newStock = oldStock + purchaseQuantity;
+        selectedVariant.stock = newStock;
+        await existingProduct.save();
+        const populatedItem = await SupplierPurchaseItem.findById(newItem._id).populate("purchase").populate("product");
+        return res
+            .status(201)
+            .json({
+                success: true,
+                message: "Supplier Purchase Item created and product stock updated successfully",
+                data: populatedItem,
+                stock: {previousStock: oldStock, purchasedQuantity: purchaseQuantity, currentStock: newStock}
+            });
+    } catch (error) {
+        console.error("Create Supplier Purchase Item Error:", error);
+        return res.status(500).json({success: false, message: error.message});
     }
-
-    if (!product) {
-      return res.status(400).json({
-        success: false,
-        message: "Product is required",
-      });
-    }
-
-    if (!variantId) {
-      return res.status(400).json({
-        success: false,
-        message: "Variant is required",
-      });
-    }
-
-    const purchaseQuantity = Number(quantity);
-
-    if (!purchaseQuantity || purchaseQuantity < 1) {
-      return res.status(400).json({
-        success: false,
-        message: "Quantity must be greater than 0",
-      });
-    }
-
-    // ==========================================
-    // 2. CHECK SUPPLIER PURCHASE
-    // ==========================================
-
-    const purchaseExists = await SupplierPurchase.findById(purchase);
-
-    if (!purchaseExists) {
-      return res.status(404).json({
-        success: false,
-        message: "Supplier Purchase not found",
-      });
-    }
-
-    // ==========================================
-    // 3. CHECK PRODUCT
-    // ==========================================
-
-    const existingProduct = await Product.findById(product);
-
-    if (!existingProduct) {
-      return res.status(404).json({
-        success: false,
-        message: "Product not found",
-      });
-    }
-
-    // ==========================================
-    // 4. CHECK VARIANT INSIDE PRODUCT
-    // ==========================================
-
-    const selectedVariant = existingProduct.variants.find(
-      (variant) => String(variant._id) === String(variantId),
-    );
-
-    if (!selectedVariant) {
-      return res.status(404).json({
-        success: false,
-        message: "Variant not found in selected product",
-      });
-    }
-
-    // ==========================================
-    // 5. CHECK DUPLICATE ITEM
-    // ==========================================
-
-    const existingItem = await SupplierPurchaseItem.findOne({
-      purchase: purchase,
-      product: product,
-      variantId: selectedVariant._id,
-    });
-    console.log("SUPPLIER PURCHASE PRODUCT:", existingProduct._id.toString());
-    console.log("REQUEST VARIANT ID:", variantId);
-    console.log("SELECTED VARIANT ID:", selectedVariant._id.toString());
-
-    if (existingItem) {
-      return res.status(400).json({
-        success: false,
-        message: "This product variant is already added to this purchase",
-      });
-    }
-
-    // ==========================================
-    // 6. CREATE SUPPLIER PURCHASE ITEM
-    // ==========================================
-
-    const newItem = await SupplierPurchaseItem.create({
-      purchase: purchase,
-
-      product: product,
-
-      variantId: selectedVariant._id,
-
-      quantity: purchaseQuantity,
-
-      // Initially available quantity
-      availableQuantity: purchaseQuantity,
-
-      purchasePrice: Number(purchasePrice) || 0,
-
-      supplierProductCode: supplierProductCode || "",
-
-      batchNumber: batchNumber || "",
-
-      discount: Number(discount) || 0,
-
-      tax: Number(tax) || 0,
-
-      totalAmount: Number(totalAmount) || 0,
-
-      notes: notes || "",
-    });
-
-    // ==========================================
-    // 7. UPDATE PRODUCT VARIANT STOCK
-    // ==========================================
-
-    // Current stock
-    const oldStock = Number(selectedVariant.stock) || 0;
-
-    // Add purchased quantity
-    const newStock = oldStock + purchaseQuantity;
-
-    // Update variant stock
-    selectedVariant.stock = newStock;
-
-    // Save Product
-    await existingProduct.save();
-
-    // ==========================================
-    // 8. POPULATE RESPONSE
-    // ==========================================
-
-    const populatedItem = await SupplierPurchaseItem.findById(newItem._id)
-      .populate("purchase")
-      .populate("product");
-
-    // ==========================================
-    // 9. SUCCESS RESPONSE
-    // ==========================================
-
-    return res.status(201).json({
-      success: true,
-
-      message:
-        "Supplier Purchase Item created and product stock updated successfully",
-
-      data: populatedItem,
-
-      stock: {
-        previousStock: oldStock,
-
-        purchasedQuantity: purchaseQuantity,
-
-        currentStock: newStock,
-      },
-    });
-  } catch (error) {
-    console.error("Create Supplier Purchase Item Error:", error);
-
-    return res.status(500).json({
-      success: false,
-
-      message: error.message,
-    });
-  }
 };
 
 // =====================================================
@@ -208,70 +80,81 @@ exports.createSupplierPurchaseItem = async (req, res) => {
 // =====================================================
 
 exports.getAllSupplierPurchaseItems = async (req, res) => {
-  try {
-    const items = await SupplierPurchaseItem.find()
-      .populate({
-        path: "purchase",
-        populate: {
-          path: "supplier",
-        },
-      })
-      .populate("product")
-      .sort({
-        createdAt: -1,
-      });
+    try {
+        const items = await SupplierPurchaseItem.find()
+            .populate({path: "purchase", populate: {path: "supplier"}})
+            .populate("product")
+            .sort({createdAt: -1});
 
-    return res.status(200).json({
-      success: true,
+        const itemIds = items.map((item) => item._id);
 
-      count: items.length,
+        // Fetch all return records for these purchase items
+        const returnRecords = await SupplierPurchaseReturn.find({purchaseItem: {$in: itemIds}, status: "RETURNED"})
+            .populate("supplier", "name companyName phone")
+            .populate("product", "name")
+            .sort({returnedAt: -1})
+            .lean();
 
-      data: items,
-    });
-  } catch (error) {
-    console.log(error);
+        // Group returns by purchase item
+        const returnMap = {};
 
-    return res.status(500).json({
-      success: false,
+        returnRecords.forEach((record) => {
+            const key = record.purchaseItem.toString();
 
-      message: error.message,
-    });
-  }
+            if (!returnMap[key]) {
+                returnMap[key] = [];
+            }
+
+            returnMap[key].push(record);
+        });
+
+        // Attach return history to each item
+        const updatedItems = items.map((item) => {
+            const itemObject = item.toObject();
+
+            itemObject.returns = returnMap[item._id.toString()] || [];
+
+            return itemObject;
+        });
+
+        return res.status(200).json({success: true, count: updatedItems.length, data: updatedItems});
+    } catch (error) {
+        console.log("Get All Supplier Purchase Items Error:", error);
+
+        return res.status(500).json({success: false, message: error.message});
+    }
 };
 
 // getbyid
 exports.getSupplierPurchaseItemById = async (req, res) => {
-  try {
-    const { id } = req.params;
+    try {
+        const {id} = req.params;
 
-    const item = await SupplierPurchaseItem.findById(id)
-      .populate({
-        path: "purchase",
-        populate: {
-          path: "supplier",
-        },
-      })
-      .populate("product");
+        const item = await SupplierPurchaseItem.findById(id)
+            .populate({path: "purchase", populate: {path: "supplier"}})
+            .populate("product");
 
-    if (!item) {
-      return res.status(404).json({
-        success: false,
-        message: "Supplier purchase item not found",
-      });
+        if (!item) {
+            return res.status(404).json({success: false, message: "Supplier purchase item not found"});
+        }
+
+        // Fetch return history for this item
+        const returnRecords = await SupplierPurchaseReturn.find({purchaseItem: item._id, status: "RETURNED"})
+            .populate("supplier", "name companyName phone")
+            .populate("product", "name")
+            .sort({returnedAt: -1})
+            .lean();
+
+        const itemObject = item.toObject();
+
+        itemObject.returns = returnRecords;
+
+        return res.status(200).json({success: true, data: itemObject});
+    } catch (error) {
+        console.log("Get Supplier Purchase Item By ID Error:", error);
+
+        return res.status(500).json({success: false, message: error.message});
     }
-
-    return res.status(200).json({
-      success: true,
-      data: item,
-    });
-  } catch (error) {
-    console.log(error);
-
-    return res.status(500).json({
-      success: false,
-      message: error.message,
-    });
-  }
 };
 
 // =====================================================
@@ -279,43 +162,37 @@ exports.getSupplierPurchaseItemById = async (req, res) => {
 // =====================================================
 
 exports.getPurchaseItemsByPurchase = async (req, res) => {
-  try {
-    const { purchaseId } = req.params;
+    try {
+        const {purchaseId} = req.params;
 
-    const purchase = await SupplierPurchase.findById(purchaseId);
+        const purchase = await SupplierPurchase.findById(purchaseId);
 
-    if (!purchase) {
-      return res.status(404).json({
-        success: false,
+        if (!purchase) {
+            return res.status(404).json({
+                success: false,
 
-        message: "Supplier purchase not found",
-      });
+                message: "Supplier purchase not found"
+            });
+        }
+
+        const items = await SupplierPurchaseItem.find({purchase: purchaseId}).populate("product").sort({createdAt: 1});
+
+        return res.status(200).json({
+            success: true,
+
+            count: items.length,
+
+            data: items
+        });
+    } catch (error) {
+        console.log(error);
+
+        return res.status(500).json({
+            success: false,
+
+            message: error.message
+        });
     }
-
-    const items = await SupplierPurchaseItem.find({
-      purchase: purchaseId,
-    })
-      .populate("product")
-      .sort({
-        createdAt: 1,
-      });
-
-    return res.status(200).json({
-      success: true,
-
-      count: items.length,
-
-      data: items,
-    });
-  } catch (error) {
-    console.log(error);
-
-    return res.status(500).json({
-      success: false,
-
-      message: error.message,
-    });
-  }
 };
 
 // =====================================================
@@ -323,49 +200,40 @@ exports.getPurchaseItemsByPurchase = async (req, res) => {
 // =====================================================
 
 exports.getPurchaseItemsByProduct = async (req, res) => {
-  try {
-    const { productId } = req.params;
+    try {
+        const {productId} = req.params;
 
-    const product = await Product.findById(productId);
+        const product = await Product.findById(productId);
 
-    if (!product) {
-      return res.status(404).json({
-        success: false,
+        if (!product) {
+            return res.status(404).json({
+                success: false,
 
-        message: "Product not found",
-      });
+                message: "Product not found"
+            });
+        }
+
+        const items = await SupplierPurchaseItem.find({product: productId})
+            .populate({path: "purchase", populate: {path: "supplier"}})
+            .populate("product")
+            .sort({createdAt: -1});
+
+        return res.status(200).json({
+            success: true,
+
+            count: items.length,
+
+            data: items
+        });
+    } catch (error) {
+        console.log(error);
+
+        return res.status(500).json({
+            success: false,
+
+            message: error.message
+        });
     }
-
-    const items = await SupplierPurchaseItem.find({
-      product: productId,
-    })
-      .populate({
-        path: "purchase",
-        populate: {
-          path: "supplier",
-        },
-      })
-      .populate("product")
-      .sort({
-        createdAt: -1,
-      });
-
-    return res.status(200).json({
-      success: true,
-
-      count: items.length,
-
-      data: items,
-    });
-  } catch (error) {
-    console.log(error);
-
-    return res.status(500).json({
-      success: false,
-
-      message: error.message,
-    });
-  }
 };
 
 // =====================================================
@@ -373,39 +241,30 @@ exports.getPurchaseItemsByProduct = async (req, res) => {
 // =====================================================
 
 exports.getPurchaseItemsByVariant = async (req, res) => {
-  try {
-    const { variantId } = req.params;
+    try {
+        const {variantId} = req.params;
 
-    const items = await SupplierPurchaseItem.find({
-      variantId,
-    })
-      .populate({
-        path: "purchase",
-        populate: {
-          path: "supplier",
-        },
-      })
-      .populate("product")
-      .sort({
-        createdAt: -1,
-      });
+        const items = await SupplierPurchaseItem.find({variantId})
+            .populate({path: "purchase", populate: {path: "supplier"}})
+            .populate("product")
+            .sort({createdAt: -1});
 
-    return res.status(200).json({
-      success: true,
+        return res.status(200).json({
+            success: true,
 
-      count: items.length,
+            count: items.length,
 
-      data: items,
-    });
-  } catch (error) {
-    console.log(error);
+            data: items
+        });
+    } catch (error) {
+        console.log(error);
 
-    return res.status(500).json({
-      success: false,
+        return res.status(500).json({
+            success: false,
 
-      message: error.message,
-    });
-  }
+            message: error.message
+        });
+    }
 };
 
 // =====================================================
@@ -413,362 +272,308 @@ exports.getPurchaseItemsByVariant = async (req, res) => {
 // =====================================================
 
 exports.updateSupplierPurchaseItem = async (req, res) => {
-  const session = await mongoose.startSession();
+    const session = await mongoose.startSession();
 
-  try {
-    let responseData = null;
+    try {
+        let responseData = null;
 
-    await session.withTransaction(async () => {
-      const { id } = req.params;
+        await session.withTransaction(async () => {
+            const {id} = req.params;
 
-      const {
-        purchase,
-        product,
-        variantId,
-        quantity,
-        purchasePrice,
-        supplierProductCode,
-        batchNumber,
-        discount,
-        tax,
-        totalAmount,
-        notes,
-      } = req.body;
+            const {purchase, product, variantId, quantity, purchasePrice, supplierProductCode, batchNumber, discount, tax, totalAmount, notes} = req.body;
 
-      // =====================================
-      // 1. FIND SUPPLIER PURCHASE ITEM
-      // =====================================
+            // =====================================
+            // 1. FIND SUPPLIER PURCHASE ITEM
+            // =====================================
 
-      if (!mongoose.Types.ObjectId.isValid(id)) {
-        throw new Error("Invalid supplier purchase item ID");
-      }
-
-      const item = await SupplierPurchaseItem.findById(id).session(session);
-
-      if (!item) {
-        throw new Error("Supplier purchase item not found");
-      }
-
-      // =====================================
-      // 2. CAPTURE OLD VALUES
-      // IMPORTANT: BEFORE UPDATING
-      // =====================================
-
-      const oldProductId = item.product.toString();
-
-      const oldVariantId = item.variantId.toString();
-
-      const oldQuantity = Number(item.quantity || 0);
-
-      const oldAvailableQuantity = Number(item.availableQuantity || 0);
-
-      // =====================================
-      // 3. RESOLVE FINAL IDS
-      // =====================================
-
-      const finalPurchase = purchase ?? item.purchase;
-
-      const finalProduct = product ?? item.product;
-
-      const finalVariantId = variantId ?? item.variantId;
-
-      if (
-        !mongoose.Types.ObjectId.isValid(finalPurchase) ||
-        !mongoose.Types.ObjectId.isValid(finalProduct) ||
-        !mongoose.Types.ObjectId.isValid(finalVariantId)
-      ) {
-        throw new Error("Invalid purchase, product, or variant ID");
-      }
-
-      // =====================================
-      // 4. VALIDATE PURCHASE
-      // =====================================
-
-      const purchaseExists =
-        await SupplierPurchase.findById(finalPurchase).session(session);
-
-      if (!purchaseExists) {
-        throw new Error("Supplier purchase not found");
-      }
-
-      // =====================================
-      // 5. FIND PRODUCT
-      // =====================================
-
-      const productDoc = await Product.findById(finalProduct).session(session);
-
-      if (!productDoc) {
-        throw new Error("Product not found");
-      }
-
-      // =====================================
-      // 6. FIND SELECTED VARIANT
-      // =====================================
-
-      const selectedVariant = productDoc.variants.id(finalVariantId);
-
-      if (!selectedVariant) {
-        throw new Error("Selected variant not found in this product");
-      }
-
-      // =====================================
-      // 7. VALIDATE QUANTITY
-      // =====================================
-
-      const finalQuantity =
-        quantity !== undefined ? Number(quantity) : oldQuantity;
-
-      if (!Number.isFinite(finalQuantity) || finalQuantity < 1) {
-        throw new Error("Quantity must be at least 1");
-      }
-
-      // =====================================
-      // 8. PRESERVE SOLD QUANTITY
-      // =====================================
-
-      const soldQuantity = Math.max(oldQuantity - oldAvailableQuantity, 0);
-
-      if (finalQuantity < soldQuantity) {
-        throw new Error(
-          `Quantity cannot be less than sold quantity (${soldQuantity})`,
-        );
-      }
-
-      const finalAvailableQuantity = finalQuantity - soldQuantity;
-
-      // =====================================
-      // 9. UPDATE ITEM FIELDS
-      // =====================================
-
-      item.purchase = finalPurchase;
-
-      item.product = finalProduct;
-
-      item.variantId = finalVariantId;
-
-      item.quantity = finalQuantity;
-
-      item.availableQuantity = finalAvailableQuantity;
-
-      // =====================================
-      // 10. PURCHASE PRICE
-      // =====================================
-
-      if (purchasePrice !== undefined) {
-        const value = Number(purchasePrice);
-
-        if (!Number.isFinite(value) || value < 0) {
-          throw new Error("Valid purchase price is required");
-        }
-
-        item.purchasePrice = value;
-      }
-
-      // =====================================
-      // 11. SUPPLIER PRODUCT CODE
-      // =====================================
-
-      if (supplierProductCode !== undefined) {
-        item.supplierProductCode = supplierProductCode;
-      }
-
-      // =====================================
-      // 12. BATCH NUMBER
-      // =====================================
-
-      if (batchNumber !== undefined) {
-        item.batchNumber = batchNumber;
-      }
-
-      // =====================================
-      // 13. DISCOUNT
-      // =====================================
-
-      if (discount !== undefined) {
-        const value = Number(discount);
-
-        if (!Number.isFinite(value) || value < 0) {
-          throw new Error("Discount must be 0 or greater");
-        }
-
-        item.discount = value;
-      }
-
-      // =====================================
-      // 14. TAX
-      // =====================================
-
-      if (tax !== undefined) {
-        const value = Number(tax);
-
-        if (!Number.isFinite(value) || value < 0) {
-          throw new Error("Tax must be 0 or greater");
-        }
-
-        item.tax = value;
-      }
-
-      // =====================================
-      // 15. TOTAL AMOUNT
-      // =====================================
-
-      if (totalAmount !== undefined) {
-        const value = Number(totalAmount);
-
-        if (!Number.isFinite(value) || value < 0) {
-          throw new Error("Total amount must be 0 or greater");
-        }
-
-        item.totalAmount = value;
-      }
-
-      // =====================================
-      // 16. NOTES
-      // =====================================
-
-      if (notes !== undefined) {
-        item.notes = notes?.trim() || "";
-      }
-
-      // =====================================
-      // 17. UPDATE PRODUCT VARIANT STOCK
-      // =====================================
-
-      const sameVariant =
-        oldProductId === finalProduct.toString() &&
-        oldVariantId === finalVariantId.toString();
-
-      if (sameVariant) {
-        // Same product and variant
-        // Update only stock difference
-
-        const stockDifference = finalAvailableQuantity - oldAvailableQuantity;
-
-        if (stockDifference !== 0) {
-          const stockUpdate = await Product.updateOne(
-            {
-              _id: finalProduct,
-              "variants._id": finalVariantId,
-            },
-            {
-              $inc: {
-                "variants.$.stock": stockDifference,
-              },
-            },
-            { session },
-          );
-
-          if (stockUpdate.matchedCount === 0) {
-            throw new Error("Variant not found while updating stock");
-          }
-        }
-      } else {
-        // =====================================
-        // REMOVE OLD VARIANT STOCK
-        // =====================================
-
-        // =====================================
-        // REMOVE OLD VARIANT STOCK
-        // =====================================
-
-        if (oldAvailableQuantity > 0) {
-          const oldProductDoc =
-            await Product.findById(oldProductId).session(session);
-
-          if (!oldProductDoc) {
-            throw new Error("Old product not found");
-          }
-
-          // Check whether old variant ID actually exists
-          const oldVariant = oldProductDoc.variants.id(oldVariantId);
-
-          if (oldVariant) {
-            if (oldVariant.stock < oldAvailableQuantity) {
-              throw new Error("Insufficient old variant stock");
+            if (!mongoose.Types.ObjectId.isValid(id)) {
+                throw new Error("Invalid supplier purchase item ID");
             }
 
-            oldVariant.stock -= oldAvailableQuantity;
+            const item = await SupplierPurchaseItem.findById(id).session(session);
 
-            await oldProductDoc.save({ session });
-          } else {
-            // Legacy incorrect variantId
-            console.warn(
-              "Old variant ID does not exist in product variants:",
-              oldVariantId,
-            );
+            if (!item) {
+                throw new Error("Supplier purchase item not found");
+            }
 
-            // Do not decrement stock for an invalid old variant ID.
-          }
-        }
+            // =====================================
+            // 2. CAPTURE OLD VALUES
+            // IMPORTANT: BEFORE UPDATING
+            // =====================================
+
+            const oldProductId = item.product.toString();
+
+            const oldVariantId = item.variantId.toString();
+
+            const oldQuantity = Number(item.quantity || 0);
+
+            const oldAvailableQuantity = Number(item.availableQuantity || 0);
+
+            // =====================================
+            // 3. RESOLVE FINAL IDS
+            // =====================================
+
+            const finalPurchase = purchase ?? item.purchase;
+
+            const finalProduct = product ?? item.product;
+
+            const finalVariantId = variantId ?? item.variantId;
+
+            if (!mongoose.Types.ObjectId.isValid(finalPurchase) || !mongoose.Types.ObjectId.isValid(finalProduct) || !mongoose.Types.ObjectId.isValid(finalVariantId)) {
+                throw new Error("Invalid purchase, product, or variant ID");
+            }
+
+            // =====================================
+            // 4. VALIDATE PURCHASE
+            // =====================================
+
+            const purchaseExists = await SupplierPurchase.findById(finalPurchase).session(session);
+
+            if (!purchaseExists) {
+                throw new Error("Supplier purchase not found");
+            }
+
+            // =====================================
+            // 5. FIND PRODUCT
+            // =====================================
+
+            const productDoc = await Product.findById(finalProduct).session(session);
+
+            if (!productDoc) {
+                throw new Error("Product not found");
+            }
+
+            // =====================================
+            // 6. FIND SELECTED VARIANT
+            // =====================================
+
+            const selectedVariant = productDoc.variants.id(finalVariantId);
+
+            if (!selectedVariant) {
+                throw new Error("Selected variant not found in this product");
+            }
+
+            // =====================================
+            // 7. VALIDATE QUANTITY
+            // =====================================
+
+            const finalQuantity = quantity !== undefined ? Number(quantity) : oldQuantity;
+
+            if (!Number.isFinite(finalQuantity) || finalQuantity < 1) {
+                throw new Error("Quantity must be at least 1");
+            }
+
+            // =====================================
+            // 8. PRESERVE SOLD QUANTITY
+            // =====================================
+
+            const soldQuantity = Math.max(oldQuantity - oldAvailableQuantity, 0);
+
+            if (finalQuantity < soldQuantity) {
+                throw new Error(`Quantity cannot be less than sold quantity (${soldQuantity})`);
+            }
+
+            const finalAvailableQuantity = finalQuantity - soldQuantity;
+
+            // =====================================
+            // 9. UPDATE ITEM FIELDS
+            // =====================================
+
+            item.purchase = finalPurchase;
+
+            item.product = finalProduct;
+
+            item.variantId = finalVariantId;
+
+            item.quantity = finalQuantity;
+
+            item.availableQuantity = finalAvailableQuantity;
+
+            // =====================================
+            // 10. PURCHASE PRICE
+            // =====================================
+
+            if (purchasePrice !== undefined) {
+                const value = Number(purchasePrice);
+
+                if (!Number.isFinite(value) || value < 0) {
+                    throw new Error("Valid purchase price is required");
+                }
+
+                item.purchasePrice = value;
+            }
+
+            // =====================================
+            // 11. SUPPLIER PRODUCT CODE
+            // =====================================
+
+            if (supplierProductCode !== undefined) {
+                item.supplierProductCode = supplierProductCode;
+            }
+
+            // =====================================
+            // 12. BATCH NUMBER
+            // =====================================
+
+            if (batchNumber !== undefined) {
+                item.batchNumber = batchNumber;
+            }
+
+            // =====================================
+            // 13. DISCOUNT
+            // =====================================
+
+            if (discount !== undefined) {
+                const value = Number(discount);
+
+                if (!Number.isFinite(value) || value < 0) {
+                    throw new Error("Discount must be 0 or greater");
+                }
+
+                item.discount = value;
+            }
+
+            // =====================================
+            // 14. TAX
+            // =====================================
+
+            if (tax !== undefined) {
+                const value = Number(tax);
+
+                if (!Number.isFinite(value) || value < 0) {
+                    throw new Error("Tax must be 0 or greater");
+                }
+
+                item.tax = value;
+            }
+
+            // =====================================
+            // 15. TOTAL AMOUNT
+            // =====================================
+
+            if (totalAmount !== undefined) {
+                const value = Number(totalAmount);
+
+                if (!Number.isFinite(value) || value < 0) {
+                    throw new Error("Total amount must be 0 or greater");
+                }
+
+                item.totalAmount = value;
+            }
+
+            // =====================================
+            // 16. NOTES
+            // =====================================
+
+            if (notes !== undefined) {
+                item.notes = notes?.trim() || "";
+            }
+
+            // =====================================
+            // 17. UPDATE PRODUCT VARIANT STOCK
+            // =====================================
+
+            const sameVariant = oldProductId === finalProduct.toString() && oldVariantId === finalVariantId.toString();
+
+            if (sameVariant) {
+                // Same product and variant
+                // Update only stock difference
+
+                const stockDifference = finalAvailableQuantity - oldAvailableQuantity;
+
+                if (stockDifference !== 0) {
+                    const stockUpdate = await Product.updateOne({_id: finalProduct, "variants._id": finalVariantId}, {$inc: {"variants.$.stock": stockDifference}}, {session});
+
+                    if (stockUpdate.matchedCount === 0) {
+                        throw new Error("Variant not found while updating stock");
+                    }
+                }
+            } else {
+                // =====================================
+                // REMOVE OLD VARIANT STOCK
+                // =====================================
+
+                // =====================================
+                // REMOVE OLD VARIANT STOCK
+                // =====================================
+
+                if (oldAvailableQuantity > 0) {
+                    const oldProductDoc = await Product.findById(oldProductId).session(session);
+
+                    if (!oldProductDoc) {
+                        throw new Error("Old product not found");
+                    }
+
+                    // Check whether old variant ID actually exists
+                    const oldVariant = oldProductDoc.variants.id(oldVariantId);
+
+                    if (oldVariant) {
+                        if (oldVariant.stock < oldAvailableQuantity) {
+                            throw new Error("Insufficient old variant stock");
+                        }
+
+                        oldVariant.stock -= oldAvailableQuantity;
+
+                        await oldProductDoc.save({session});
+                    } else {
+                        // Legacy incorrect variantId
+                        console.warn("Old variant ID does not exist in product variants:", oldVariantId);
+
+                        // Do not decrement stock for an invalid old variant ID.
+                    }
+                }
+
+                // =====================================
+                // ADD NEW VARIANT STOCK
+                // =====================================
+
+                if (finalAvailableQuantity > 0) {
+                    const newStockUpdate = await Product.updateOne({_id: finalProduct, "variants._id": finalVariantId}, {$inc: {"variants.$.stock": finalAvailableQuantity}}, {session});
+
+                    if (newStockUpdate.matchedCount === 0) {
+                        throw new Error("Unable to update new variant stock");
+                    }
+                }
+            }
+
+            // =====================================
+            // 18. SAVE SUPPLIER PURCHASE ITEM
+            // =====================================
+
+            await item.save({session});
+
+            // =====================================
+            // 19. RETURN UPDATED ITEM
+            // =====================================
+
+            responseData = await SupplierPurchaseItem.findById(item._id)
+                .populate({path: "purchase", populate: {path: "supplier"}})
+                .populate("product")
+                .session(session);
+        });
 
         // =====================================
-        // ADD NEW VARIANT STOCK
+        // 20. SUCCESS RESPONSE
         // =====================================
 
-        if (finalAvailableQuantity > 0) {
-          const newStockUpdate = await Product.updateOne(
-            {
-              _id: finalProduct,
-              "variants._id": finalVariantId,
-            },
-            {
-              $inc: {
-                "variants.$.stock": finalAvailableQuantity,
-              },
-            },
-            { session },
-          );
+        return res.status(200).json({
+            success: true,
 
-          if (newStockUpdate.matchedCount === 0) {
-            throw new Error("Unable to update new variant stock");
-          }
-        }
-      }
+            message: "Supplier purchase item and product variant updated successfully",
 
-      // =====================================
-      // 18. SAVE SUPPLIER PURCHASE ITEM
-      // =====================================
+            data: responseData
+        });
+    } catch (error) {
+        console.error("Update Supplier Purchase Item Error:", error);
 
-      await item.save({ session });
+        return res.status(400).json({
+            success: false,
 
-      // =====================================
-      // 19. RETURN UPDATED ITEM
-      // =====================================
-
-      responseData = await SupplierPurchaseItem.findById(item._id)
-        .populate({
-          path: "purchase",
-          populate: {
-            path: "supplier",
-          },
-        })
-        .populate("product")
-        .session(session);
-    });
-
-    // =====================================
-    // 20. SUCCESS RESPONSE
-    // =====================================
-
-    return res.status(200).json({
-      success: true,
-
-      message:
-        "Supplier purchase item and product variant updated successfully",
-
-      data: responseData,
-    });
-  } catch (error) {
-    console.error("Update Supplier Purchase Item Error:", error);
-
-    return res.status(400).json({
-      success: false,
-
-      message: error.message || "Failed to update supplier purchase item",
-    });
-  } finally {
-    await session.endSession();
-  }
+            message: error.message || "Failed to update supplier purchase item"
+        });
+    } finally {
+        await session.endSession();
+    }
 };
 
 // exports.updateSupplierPurchaseItem = async (
@@ -1290,33 +1095,152 @@ exports.updateSupplierPurchaseItem = async (req, res) => {
 // =====================================================
 
 exports.deleteSupplierPurchaseItem = async (req, res) => {
-  try {
-    const { id } = req.params;
+    try {
+        const {id} = req.params;
 
-    const item = await SupplierPurchaseItem.findById(id);
+        const item = await SupplierPurchaseItem.findById(id);
 
-    if (!item) {
-      return res.status(404).json({
-        success: false,
+        if (!item) {
+            return res.status(404).json({
+                success: false,
 
-        message: "Supplier purchase item not found",
-      });
+                message: "Supplier purchase item not found"
+            });
+        }
+
+        await SupplierPurchaseItem.findByIdAndDelete(id);
+
+        return res.status(200).json({
+            success: true,
+
+            message: "Supplier purchase item deleted successfully"
+        });
+    } catch (error) {
+        console.log(error);
+
+        return res.status(500).json({
+            success: false,
+
+            message: error.message
+        });
     }
+};
 
-    await SupplierPurchaseItem.findByIdAndDelete(id);
+exports.createSupplierPurchaseReturn = async (req, res) => {
+    const session = await mongoose.startSession();
 
-    return res.status(200).json({
-      success: true,
+    try {
+        const {purchase, purchaseItem, quantity, reason, notes} = req.body;
 
-      message: "Supplier purchase item deleted successfully",
-    });
-  } catch (error) {
-    console.log(error);
+        if (!purchase || !purchaseItem) {
+            return res.status(400).json({success: false, message: "Purchase and Purchase Item are required"});
+        }
 
-    return res.status(500).json({
-      success: false,
+        const returnQuantity = Number(quantity);
 
-      message: error.message,
-    });
-  }
+        if (!Number.isInteger(returnQuantity) || returnQuantity < 1) {
+            return res.status(400).json({success: false, message: "Return quantity must be a positive whole number"});
+        }
+
+        if (!reason || !reason.trim()) {
+            return res.status(400).json({success: false, message: "Return reason is required"});
+        }
+
+        let responseData;
+
+        await session.withTransaction(async () => {
+            // 1. Find purchase
+            const purchaseExists = await SupplierPurchase.findById(purchase).session(session);
+
+            if (!purchaseExists) {
+                throw new Error("Supplier Purchase not found");
+            }
+
+            if (purchaseExists.status !== "RECEIVED") {
+                throw new Error("Only received purchases can be returned");
+            }
+
+            // 2. Find purchase item
+            const item = await SupplierPurchaseItem.findOne({_id: purchaseItem, purchase: purchase}).session(session);
+
+            if (!item) {
+                throw new Error("Purchase item not found in this purchase");
+            }
+
+            // 3. Validate batch available quantity
+            const availableQuantity = Number(item.availableQuantity) || 0;
+
+            if (returnQuantity > availableQuantity) {
+                throw new Error(`Cannot return ${returnQuantity} pieces. Only ${availableQuantity} pieces are available in this purchase batch`);
+            }
+
+            // 4. Find product and selected variant
+            const product = await Product.findById(item.product).session(session);
+
+            if (!product) {
+                throw new Error("Product not found");
+            }
+
+            const variant = product.variants.find((v) => String(v._id) === String(item.variantId));
+
+            if (!variant) {
+                throw new Error("Product variant not found");
+            }
+
+            const currentStock = Number(variant.stock) || 0;
+
+            if (returnQuantity > currentStock) {
+                throw new Error(`Insufficient product stock. Current variant stock is ${currentStock}`);
+            }
+
+            // 5. Calculate return amount
+            const purchasePrice = Number(item.purchasePrice) || 0;
+            const returnAmount = purchasePrice * returnQuantity;
+
+            // 6. Reduce batch available quantity
+            item.availableQuantity = availableQuantity - returnQuantity;
+
+            item.returnedQuantity = (Number(item.returnedQuantity) || 0) + returnQuantity;
+
+            await item.save({session});
+
+            // 7. Reduce product variant stock
+            variant.stock = currentStock - returnQuantity;
+
+            await product.save({session});
+
+            // 8. Create return record
+            const [returnRecord] = await SupplierPurchaseReturn.create(
+                [
+                    {
+                        purchase: purchaseExists._id,
+                        purchaseItem: item._id,
+                        supplier: purchaseExists.supplier,
+                        product: item.product,
+                        variantId: item.variantId,
+                        quantity: returnQuantity,
+                        returnAmount,
+                        reason: reason.trim(),
+                        notes: notes || "",
+                        status: "RETURNED"
+                    }
+                ],
+                {session}
+            );
+
+            responseData = {
+                returnRecord,
+                stock: {previousStock: currentStock, returnedQuantity: returnQuantity, currentStock: variant.stock},
+                purchaseItem: {purchasedQuantity: item.quantity, returnedQuantity: item.returnedQuantity, availableQuantity: item.availableQuantity}
+            };
+        });
+
+        return res.status(201).json({success: true, message: "Supplier purchase return completed and product stock updated", data: responseData});
+    } catch (error) {
+        console.error("Supplier Purchase Return Error:", error);
+
+        return res.status(400).json({success: false, message: error.message});
+    } finally {
+        await session.endSession();
+    }
 };
